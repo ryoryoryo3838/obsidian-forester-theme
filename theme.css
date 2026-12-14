@@ -268,6 +268,44 @@
 	background: none;
 }
 
+/* ── Columns ──────────────────────────────────────────────────────────────── */
+/* "> [!columns]" sets what it holds in columns, as miya.css does on the site:
+   as many as fit at 12em each, two at most; "> [!columns-3]", for short
+   items, at 10em each and three at most. The text runs down each column. The
+   callout is only layout, so it keeps no frame, fill, padding or title. */
+
+.callout:is([data-callout="columns"], [data-callout="columns-3"]) {
+	--callout-padding: 0;
+	--callout-border-width: 0;
+	--callout-radius: 0;
+	background: none;
+	mix-blend-mode: normal;
+	color: inherit;
+}
+
+.callout:is([data-callout="columns"], [data-callout="columns-3"]) > .callout-title {
+	display: none;
+}
+
+.callout:is([data-callout="columns"], [data-callout="columns-3"]) > .callout-content {
+	columns: 2 12em;
+	column-gap: 24px;
+	padding: 0;
+}
+
+.callout[data-callout="columns-3"] > .callout-content {
+	columns: 3 10em;
+}
+
+/* The first column starts level with the others. */
+.callout:is([data-callout="columns"], [data-callout="columns-3"]) > .callout-content > :first-child {
+	margin-top: 0;
+}
+
+.callout:is([data-callout="columns"], [data-callout="columns-3"]) :is(li, p) {
+	break-inside: avoid;
+}
+
 /* ── Rules, marks, media ──────────────────────────────────────────────────── */
 /* style.css: hr { margin:10px 0 20px; background:gainsboro; height:2px } */
 
