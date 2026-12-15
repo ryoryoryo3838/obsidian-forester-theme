@@ -415,6 +415,25 @@
 	--forester-hybrid-hover: var(--forester-hover);
 }
 
+/* In Live Preview an embedded tree is rendered inside the editor, which keeps
+   white space (pre-wrap): the line breaks between the rendered blocks would
+   each stand as an empty line, and outside .markdown-rendered a paragraph
+   keeps the browser's 1em above it too. Spacing there is the site's, as in
+   the reading view. */
+.markdown-source-view.mod-cm6 .hybrid-tree-body {
+	white-space: normal;
+}
+.markdown-source-view.mod-cm6 .hybrid-tree-body p {
+	margin-top: 0;
+	margin-bottom: var(--p-spacing);
+}
+.markdown-source-view.mod-cm6 .hybrid-tree-body :is(ul, ol) {
+	padding-bottom: 0.5em;
+}
+.markdown-source-view.mod-cm6 .hybrid-tree-body pre {
+	white-space: pre-wrap;
+}
+
 .markdown-rendered .hybrid-tree-header,
 .markdown-source-view.mod-cm6 .hybrid-tree-header {
 	font-family: var(--font-text-theme);
