@@ -154,6 +154,18 @@ export function bookNote(book:Book,id:string,date:string,cover?:string):string{
  ].join('\n');
 }
 
+/** An author's page (taxon Person): front matter only; the site and the header list the works under it. */
+export function personNote(name:string,id:string):string{
+ return ['---',`forester-id: ${/^[0-9]+E[0-9]+$/.test(id)?yamlString(id):id}`,`title: ${yamlString(name)}`,'taxon: Person','---','',''].join('\n');
+}
+/** Whether a note (its front matter and file name) is the page of the person `name`. */
+export function isPersonNote(fm:Record<string,unknown>,basename:string,name:string):boolean{
+ if(String(fm.taxon??'').trim().toLowerCase()!=='person')return false;
+ const key=(s:unknown)=>typeof s==='string'?s.normalize('NFC').replace(/\s+/g,'').toLowerCase():'';
+ const aliases=Array.isArray(fm.aliases)?fm.aliases:[fm.aliases];
+ return [fm.title,basename,...aliases].some(v=>key(v)&&key(v)===key(name));
+}
+
 const blank=(value:unknown)=>value===undefined||value===null||(typeof value==='string'&&!value.trim())||(Array.isArray(value)&&!value.length);
 /**
  * Fill a note's front matter from the book's record: only the fields that are

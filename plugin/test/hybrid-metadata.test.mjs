@@ -329,3 +329,27 @@ test('a bookshelf (taxon Books) lists every book note, newest first, as covers o
   // No book notes: no shelf.
   assert.equal(renderMetadata(document, shelf, { ...host, books: () => [] })?.querySelector('.bookshelf') ?? null, null);
 });
+
+test('a book links its authors to their pages (taxon Person), and a person lists their works', async () => {
+  const { parseHTML } = await import('linkedom');
+  const { document } = parseHTML('<html><body></body></html>');
+  const { outputFiles: [header] } = await build({
+    entryPoints: [fileURLToPath(new URL('../src/hybrid-header.ts', import.meta.url))],
+    bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'warning',
+  });
+  const { renderMetadata, hasMetadata } = await import(`data:text/javascript;base64,${Buffer.from(header.text).toString('base64')}`);
+  const person = core.parseHybrid('hybrid/people/森博嗣.md', '---\ntitle: 森博嗣\ntaxon: Person\n---\n', options).root;
+  const book = core.parseHybrid('hybrid/A.md', '---\ntitle: 喜嶋先生の静かな世界\ntaxon: Book\ncitation-authors: [森 博嗣, 誰か]\nvenue: 講談社\npublication-year: "2013"\n---\n', options).root;
+  const paper = core.parseHybrid('hybrid/P.md', '---\ntitle: 論文\ncitation-authors: [森博嗣]\npublication-year: "2020"\n---\n', options).root;
+  const opened = [];
+  const host = { resolve: () => ({ status: 'missing', message: '' }), open: (target) => opened.push(target), register() {}, trees: () => [person, book, paper] };
+  const record = renderMetadata(document, book, host);
+  const authors = record.querySelector('.book-fields li .book-value');
+  assert.equal(authors.textContent, '森 博嗣, 誰か');
+  assert.deepEqual([...authors.querySelectorAll('a')].map(a => a.textContent), ['森 博嗣']);
+  authors.querySelector('a').dispatchEvent(new document.defaultView.Event('click'));
+  assert.deepEqual(opened, ['hybrid/people/森博嗣.md']);
+  assert.ok(hasMetadata(person));
+  const page = renderMetadata(document, person, host);
+  assert.deepEqual([...page.querySelectorAll('.person-works-list li')].map(li => li.textContent), ['2020論文', '2013喜嶋先生の静かな世界 · 講談社']);
+});

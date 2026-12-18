@@ -1,5 +1,5 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
-import { Failure, USER_AGENT, amazonUrl, bookNote, coverSources, fileTitle, fillBookFrontmatter, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
+import { Failure, USER_AGENT, amazonUrl, bookNote, coverSources, fileTitle, fillBookFrontmatter, isPersonNote, personNote, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
 
@@ -34,7 +34,7 @@ async function folder(app: App, path: string): Promise<void> {
  * has no cover property; put a JPEG you saved yourself in _assets and set
  * `cover: "[[that.jpg]]"`.
  */
-export async function createBookNote(app: App, input: string, root: string, taken: string[]): Promise<{ file: TFile; cover: boolean }> {
+export async function createBookNote(app: App, input: string, root: string, taken: string[], people?: string): Promise<{ file: TFile; cover: boolean; people: number }> {
   const isbn = normalizeIsbn(input);
   if (!isbn) throw new Failure('invalid-isbn');
   const book = await lookupBook({ fetch: obsidianFetch }, isbn);
@@ -45,9 +45,36 @@ export async function createBookNote(app: App, input: string, root: string, take
   if (app.vault.getAbstractFileByPath(notePath)) throw new Failure('exists');
   const cover = await saveCover(app, book, dir);
   await folder(app, dir);
-  const file = await app.vault.create(notePath, bookNote(book, drawHybridId(taken), today(), cover));
-  return { file, cover: !!cover };
+  const id = drawHybridId(taken);
+  taken.push(id.toLowerCase());
+  const file = await app.vault.create(notePath, bookNote(book, id, today(), cover));
+  return { file, cover: !!cover, people: people ? await ensurePeople(app, book.authors, people, taken) : 0 };
 }
+
+/**
+ * Each author's page (taxon Person) in `root` (PUBLIC/people by default),
+ * made when no note of taxon Person already has that name as its title, file
+ * name or alias. Returns how many were made.
+ */
+export async function ensurePeople(app: App, names: string[], root: string, taken: string[]): Promise<number> {
+  const dir = normalizePath(root);
+  let made = 0;
+  for (const name of new Set(names.map(n => n.trim()).filter(Boolean))) {
+    const exists = app.vault.getMarkdownFiles().some(file => isPersonNote(app.metadataCache.getFileCache(file)?.frontmatter ?? {}, file.basename, name));
+    const file = fileTitle(name);
+    if (exists || !file) continue;
+    const path = normalizePath(`${dir}/${file}.md`);
+    if (app.vault.getAbstractFileByPath(path)) continue;
+    await folder(app, dir);
+    const id = drawHybridId(taken);
+    taken.push(id.toLowerCase());
+    await app.vault.create(path, personNote(name, id));
+    made++;
+  }
+  return made;
+}
+
+const authorNames = (value: unknown): string[] => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string');
 
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -142,14 +169,15 @@ export function setCoverFromClipboard(app: App): void {
 }
 
 /** Fill the open note's empty book fields from the ISBN's record; its cover goes in _assets beside it. */
-export async function fillBookNote(app: App, file: TFile, isbn: string): Promise<{ set: string[]; cover: boolean }> {
+export async function fillBookNote(app: App, file: TFile, isbn: string, people?: string, taken: string[] = []): Promise<{ set: string[]; cover: boolean; people: number }> {
   const book = await lookupBook({ fetch: obsidianFetch }, isbn);
   if (!book?.title) throw new Failure('not-found');
   const current = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
   const cover = typeof current.cover === 'string' && current.cover.trim() ? undefined : await saveCover(app, book, file.parent?.path ?? '');
   let set: string[] = [];
-  await app.fileManager.processFrontMatter(file, fm => { set = fillBookFrontmatter(fm, book, today(), cover); });
-  return { set, cover: !!cover };
+  let authors: string[] = [];
+  await app.fileManager.processFrontMatter(file, fm => { set = fillBookFrontmatter(fm, book, today(), cover); authors = authorNames(fm['citation-authors']); });
+  return { set, cover: !!cover, people: people ? await ensurePeople(app, authors, people, taken) : 0 };
 }
 
 /** The ISBN to fill from: typed as one, or picked from an NDL Search title search. */
@@ -194,12 +222,13 @@ export function openOnAmazon(app: App): void {
 }
 
 /** The command: the note's own isbn when it has one, otherwise a search. */
-export function fillActiveBookNote(app: App): void {
+export function fillActiveBookNote(app: App, people?: string, taken: () => string[] = () => []): void {
   const file = app.workspace.getActiveFile();
   if (!file || file.extension !== 'md') { new Notice('書誌を埋めるノートを開いてください。'); return; }
   const fm = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
-  const run = (isbn: string): void => { void fillBookNote(app, file, isbn).then(({ set, cover }) => {
-    new Notice(set.length ? `書誌を埋めました（${set.join(', ')}）。${cover ? '' : '書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。'}` : '空いている項目はありませんでした。', 8000);
+  const run = (isbn: string): void => { void fillBookNote(app, file, isbn, people, taken()).then(({ set, cover, people: made }) => {
+    const madeText = made ? `著者ページを${made}件作りました。` : '';
+    new Notice(set.length ? `書誌を埋めました（${set.join(', ')}）。${madeText}${cover ? '' : '書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。'}` : `空いている項目はありませんでした。${madeText}`, 8000);
   }, error => {
     const code = error instanceof Failure ? error.code : 'failed';
     new Notice(`書誌を取れませんでした: ${MESSAGES[code] ?? code}`);
@@ -213,7 +242,7 @@ export function fillActiveBookNote(app: App): void {
 
 export class BookModal extends Modal {
   private isbn = '';
-  constructor(app: App, private root: () => string, private taken: () => string[]) { super(app); }
+  constructor(app: App, private root: () => string, private taken: () => string[], private people?: () => string) { super(app); }
   onOpen(): void {
     this.titleEl.setText('ISBN から読書ノートを作成');
     const submit = (): void => { void this.create(); };
@@ -226,10 +255,11 @@ export class BookModal extends Modal {
   }
   private async create(): Promise<void> {
     try {
-      const { file, cover } = await createBookNote(this.app, this.isbn, this.root(), this.taken());
+      const { file, cover, people } = await createBookNote(this.app, this.isbn, this.root(), this.taken(), this.people?.());
       this.close();
       await this.app.workspace.getLeaf(false).openFile(file);
-      new Notice(cover ? '読書ノートを作りました。' : '読書ノートを作りました。書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。', cover ? 4000 : 10000);
+      const made = people ? `著者ページを${people}件作りました。` : '';
+      new Notice(cover ? `読書ノートを作りました。${made}` : `読書ノートを作りました。${made}書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。`, cover ? 4000 : 10000);
     } catch (error) {
       const code = error instanceof Failure ? error.code : 'failed';
       new Notice(`読書ノートを作れませんでした: ${MESSAGES[code] ?? code}`);

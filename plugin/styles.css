@@ -662,3 +662,13 @@ body.forester-hide-slugs a.slug {
   .hybrid-metadata .shelf-caption { padding-inline: 8px; }
   .hybrid-metadata .bookshelf[data-view="spines"] .shelf-spine { height: calc(14rem + var(--spine-h, 0) * .4rem); width: calc(2.2rem + var(--spine-w, 0) * .15rem); font-size: 14px; }
 }
+/* An author's page (taxon Person) lists their works under the meta line, as on the site:
+   one per row between rules, the year in a muted column, the title a link and the venue. */
+.hybrid-metadata .person-works { margin: 16px 0 24px; font-size: 16px; }
+.hybrid-metadata .person-works-title { margin-bottom: 4px; color: var(--forester-ink-muted, var(--text-muted)); font-weight: 700; }
+.hybrid-metadata ul.person-works-list { display: block; list-style: none; margin: 0; padding: 0; }
+.hybrid-metadata .person-works-list li { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: baseline; gap: 16px; padding: 8px 0; border-top: 1px solid var(--forester-line, var(--background-modifier-border)); overflow-wrap: anywhere; }
+.hybrid-metadata .person-works-list li::before { content: none; }
+.hybrid-metadata .person-works-list li:last-child { border-bottom: 1px solid var(--forester-line, var(--background-modifier-border)); }
+.hybrid-metadata .work-year { color: var(--forester-ink-muted, var(--text-muted)); font-variant-numeric: tabular-nums; }
+.hybrid-metadata .work-venue { color: var(--forester-ink-muted, var(--text-muted)); }

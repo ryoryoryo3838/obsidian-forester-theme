@@ -7,6 +7,8 @@ export interface HeaderHost {
   image?(target:string,path:string):string|undefined;
   /** Every book note (taxon Book) of the vault, for a bookshelf (taxon Books). */
   books?():HybridTree[];
+  /** Every tree of the vault (nested ones too), for authors' pages and their works. */
+  trees?():HybridTree[];
 }
 /** Meta-line date labels, without treating note authors as citation authors. */
 function dateLabel(value:string):string {
@@ -50,6 +52,49 @@ const META_HREF:Partial<Record<typeof META_LINE[number],(value:string)=>[string,
 const isBook=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='book';
 /** NDL Search and the like read better by name than by URL. */
 const RECORD_HOSTS:Record<string,string>={'ndlsearch.ndl.go.jp':'NDLサーチ','ci.nii.ac.jp':'CiNii Books','www.hanmoto.com':'版元ドットコム'};
+const isPerson=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='person';
+const nameKey=(s:string)=>s.normalize('NFC').replace(/\s+/g,'').toLowerCase();
+const fileName=(path:string)=>path.split('/').pop()!.replace(/\.md$/i,'');
+/** The page (taxon Person) of an author named `name`: its title or file name. */
+function personPage(host:HeaderHost,name:string):HybridTree|undefined{
+  const key=nameKey(name);
+  return host.trees?.().find(t=>t.level===1&&isPerson(t)&&(nameKey(t.meta.title)===key||nameKey(fileName(t.path))===key));
+}
+const treeTarget=(tree:HybridTree)=>tree.level===1||!tree.id?tree.path:`${tree.path}#^${tree.id}`;
+function treeLink(dom:Document,tree:HybridTree,text:string,host:HeaderHost,cls='internal-link'):HTMLAnchorElement{
+  const a=dom.createElement('a');a.className=cls;a.href='#';a.textContent=text;
+  const click=(event:Event)=>{event.preventDefault();event.stopPropagation();host.open(treeTarget(tree),tree.path);};
+  a.addEventListener('click',click);host.register(()=>a.removeEventListener('click',click));return a;
+}
+/** The authors, each a link to their page (taxon Person) when they have one. */
+function authorLinks(dom:Document,names:string[],host:HeaderHost):HTMLElement{
+  const span=dom.createElement('span');
+  names.forEach((name,i)=>{if(i)span.append(dom.createTextNode(', '));const page=personPage(host,name);span.append(page?treeLink(dom,page,name,host):dom.createTextNode(name));});
+  return span;
+}
+/**
+ * An author's page (taxon Person) lists, under its heading, every tree whose
+ * citation authors name them (books, papers), as on the site: one per row
+ * between rules, the year in a muted column, the title a link, the venue after it.
+ */
+function renderWorks(dom:Document,person:HybridTree,host:HeaderHost):HTMLElement|null{
+  const keys=new Set([nameKey(person.meta.title),nameKey(fileName(person.path))]);
+  const works=(host.trees?.()??[]).filter(t=>t!==person&&t.meta.citationAuthors.some(a=>keys.has(nameKey(a))))
+    .sort((a,b)=>a.meta.title.localeCompare(b.meta.title)).sort((a,b)=>(b.meta.publicationYear??'').localeCompare(a.meta.publicationYear??''));
+  if(!works.length)return null;
+  const el=dom.createElement('div');el.className='person-works';
+  const label=dom.createElement('div');label.className='person-works-title';label.textContent='著作';
+  const list=dom.createElement('ul');list.className='person-works-list';
+  for(const work of works){
+    const li=dom.createElement('li'),year=dom.createElement('span'),what=dom.createElement('span');
+    year.className='work-year';year.textContent=work.meta.publicationYear??'';what.className='work-what';
+    what.append(treeLink(dom,work,work.meta.title,host));
+    const venue=work.meta.properties?.venue?.[0];
+    if(venue){const v=dom.createElement('span');v.className='work-venue';v.textContent=` · ${venue}`;what.append(v);}
+    li.append(year,what);list.append(li);
+  }
+  el.append(label,list);return el;
+}
 /**
  * A book note (taxon Book) opens with its record, as on the site: the cover
  * (`cover: "[[x.jpg]]"`) beside the authors, publisher, year, ISBN and
@@ -57,7 +102,7 @@ const RECORD_HOSTS:Record<string,string>={'ndlsearch.ndl.go.jp':'NDLサーチ','
  */
 function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
   const p=tree.meta.properties??{},rows:[string,string|HTMLElement][]=[];
-  if(tree.meta.citationAuthors.length)rows.push(['著者',tree.meta.citationAuthors.join(', ')]);
+  if(tree.meta.citationAuthors.length)rows.push(['著者',authorLinks(dom,tree.meta.citationAuthors,host)]);
   if(p.venue?.length)rows.push(['出版',p.venue.join(', ')]);
   if(tree.meta.publicationYear)rows.push(['出版年',tree.meta.publicationYear]);
   if(p.isbn?.length)rows.push(['ISBN',p.isbn[0]]);
@@ -124,7 +169,7 @@ function renderBookshelf(dom:Document,host:HeaderHost):HTMLElement|null {
   shelf.append(views,list);return shelf;
 }
 export function hasMetadata(tree:HybridTree):boolean {
-  if(isBook(tree)||isBookshelf(tree))return true;
+  if(isBook(tree)||isBookshelf(tree)||isPerson(tree))return true;
   return tree.meta.dates.length>0||tree.meta.authors.length>0||!!tree.meta.contributors?.length||META_LINE.some(key=>tree.meta.properties?.[key]?.length);
 }
 export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
@@ -146,6 +191,7 @@ export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTM
   if(!list.childElementCount)list.remove();
   const record=book?renderBookRecord(dom,tree,host):null;if(record)el.append(record);
   const shelf=isBookshelf(tree)?renderBookshelf(dom,host):null;if(shelf)el.append(shelf);
+  const works=isPerson(tree)?renderWorks(dom,tree,host):null;if(works)el.append(works);
   return el.childElementCount?el:null;
 }
 /** `placed`: an embed that sits in a note's outline is headed like that note's sections (h2, number inline), whatever its own level. */

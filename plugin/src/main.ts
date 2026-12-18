@@ -129,14 +129,14 @@ export default class ForesterPlugin extends Plugin {
 			// The open note already names its book (an isbn in its front matter):
 			// fetch that book's record into it rather than ask for an ISBN.
 			callback: () => activeIsbn(this.app)
-				? fillActiveBookNote(this.app)
-				: new BookModal(this.app, () => this.settings.bookFolder?.trim() || "PUBLIC/books", () => this.hybridController?.takenIds() ?? []).open(),
+				? fillActiveBookNote(this.app, this.personFolder(), () => this.hybridController?.takenIds() ?? [])
+				: new BookModal(this.app, () => this.settings.bookFolder?.trim() || "PUBLIC/books", () => this.hybridController?.takenIds() ?? [], () => this.personFolder()).open(),
 		});
 		// The open note's empty book fields, from its isbn or a title search.
 		this.addCommand({
 			id: "fill-book-record",
 			name: "Fill book record (ISBN or title search)",
-			callback: () => fillActiveBookNote(this.app),
+			callback: () => fillActiveBookNote(this.app, this.personFolder(), () => this.hybridController?.takenIds() ?? []),
 		});
 		// A cover from any image in the vault, re-encoded as the JPEG the site takes.
 		this.addCommand({
@@ -176,6 +176,11 @@ export default class ForesterPlugin extends Plugin {
 	onunload(): void {
 		this.observer?.disconnect();
 		document.body.removeClass("forester-enabled", "forester-mobile");
+	}
+
+	/** Where a book's authors get their pages (taxon Person). */
+	private personFolder(): string {
+		return this.settings.personFolder?.trim() || "PUBLIC/people";
 	}
 
 	async loadSettings(): Promise<void> {
