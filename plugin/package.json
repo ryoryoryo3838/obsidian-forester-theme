@@ -1,6 +1,6 @@
 {
   "name": "obsidian-forester",
-  "version": "2.3.20",
+  "version": "2.3.21",
   "description": "Forester tree visuals for Obsidian",
   "private": true,
   "type": "module",
