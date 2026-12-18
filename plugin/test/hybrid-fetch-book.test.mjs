@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink } from 'node:
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fetchBook, normalizeIsbn, cleanAuthors, parseNdl, fillBookFrontmatter, coverSources, amazonUrl, englishFileName } from '../dist/fetch-book.mjs';
+import { fetchBook, normalizeIsbn, cleanAuthors, parseNdl, fillBookFrontmatter, coverSources, amazonUrl } from '../dist/fetch-book.mjs';
 
 const ISBN = '9784062776813';
 const segment = (marker, payload) => Buffer.concat([Buffer.from([0xff, marker, (payload.length + 2) >> 8, (payload.length + 2) & 0xff]), payload]);
@@ -187,13 +187,4 @@ test('Amazon page: a 978 ISBN-13 opens its ISBN-10 (the ASIN), a 979 a Books sea
   assert.equal(amazonUrl('9784088757711'), 'https://www.amazon.co.jp/dp/4088757718');
   assert.equal(amazonUrl('9780804429573'), 'https://www.amazon.co.jp/dp/080442957X');
   assert.equal(amazonUrl('9791032305690'), 'https://www.amazon.co.jp/s?k=9791032305690&i=stripbooks');
-});
-
-test('a book note file name is English with spaces as hyphens', () => {
-  assert.equal(englishFileName('Sing, Yesterday for Me'), 'sing-yesterday-for-me');
-  assert.equal(englishFileName('  The Silent World of Dr. Kishima '), 'the-silent-world-of-dr.-kishima');
-  assert.equal(englishFileName('Boogiepop and Others'), 'boogiepop-and-others');
-  assert.equal(englishFileName('Café  Tractatus'), 'cafe-tractatus');
-  assert.equal(englishFileName('イエスタデイ'), '');
-  assert.equal(englishFileName('../x'), 'x');
 });

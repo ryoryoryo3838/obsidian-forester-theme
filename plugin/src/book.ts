@@ -128,13 +128,6 @@ export async function lookupBook(deps:BookDeps,isbn:string):Promise<Book|undefin
 }
 
 export const fileTitle=(title:string)=>title.normalize('NFC').replace(/[\u0000-\u001f\u007f\\/:*?"<>|#^[\]]/g,' ').replace(/\s+/g,' ').trim().replace(/^\.+/,'').slice(0,120).trim();
-/**
- * A book note's file name: English, as typed, with spaces as hyphens, lower
- * case, ASCII letters, digits, '.', '-' and '_' only ("Sing, Yesterday for
- * Me" → sing-yesterday-for-me). Empty when nothing usable is left.
- */
-export const englishFileName=(input:string)=>input.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
- .replace(/[^a-z0-9._\s-]+/g,' ').trim().replace(/\s+/g,'-').replace(/-{2,}/g,'-').replace(/^[-.]+|[-.]+$/g,'').slice(0,120);
 const yamlString=(s:string)=>JSON.stringify(s);
 
 /**
