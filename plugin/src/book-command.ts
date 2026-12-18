@@ -1,5 +1,5 @@
-import { App, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
-import { Failure, USER_AGENT, bookNote, fileTitle, fillBookFrontmatter, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
+import { App, FuzzySuggestModal, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
+import { Failure, USER_AGENT, bookNote, coverSources, fileTitle, fillBookFrontmatter, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
 
@@ -52,22 +52,75 @@ export async function createBookNote(app: App, input: string, root: string, take
 const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /**
- * openBD's cover, when it is a baseline JPEG, saved sanitized as
- * <dir>/_assets/<isbn>.jpg (an existing file of that name is kept and used).
- * Returns its file name, or undefined when there is none to save.
+ * Any image the app can decode (JPEG, PNG, WebP, GIF, AVIF, progressive or
+ * not) drawn on a canvas and re-encoded as a baseline JPEG, then sanitized:
+ * the only form the public projection takes. Undefined when it will not decode.
+ */
+export async function toPublicJpeg(bytes: ArrayBuffer): Promise<Uint8Array | undefined> {
+  try {
+    const bitmap = await createImageBitmap(new Blob([bytes]));
+    if (bitmap.width < 2 || bitmap.height < 2) return undefined;
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width; canvas.height = bitmap.height;
+    const context = canvas.getContext('2d');
+    if (!context) return undefined;
+    context.fillStyle = '#ffffff'; context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(bitmap, 0, 0); bitmap.close();
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    return blob ? sanitizeJpeg(new Uint8Array(await blob.arrayBuffer()))?.bytes : undefined;
+  } catch { return undefined; }
+}
+
+async function writeCover(app: App, dir: string, name: string, bytes: Uint8Array, replace = false): Promise<string> {
+  await folder(app, dir); await folder(app, `${dir}/_assets`);
+  const path = normalizePath(`${dir}/_assets/${name}`), existing = app.vault.getAbstractFileByPath(path);
+  const data = bytes.slice().buffer;
+  if (existing instanceof TFile) { if (!replace) throw new Failure('exists'); await app.vault.modifyBinary(existing, data); }
+  else await app.vault.createBinary(path, data);
+  return name;
+}
+
+/**
+ * The book's cover saved as <dir>/_assets/<isbn>.jpg (an existing file of that
+ * name is kept and used): openBD's, else Google Books'.
+ * Returns its file name, or undefined when none of them has one.
  */
 async function saveCover(app: App, book: Book, dir: string): Promise<string | undefined> {
-  const imagePath = normalizePath(`${dir}/_assets/${book.isbn}.jpg`);
-  if (app.vault.getAbstractFileByPath(imagePath) instanceof TFile) return `${book.isbn}.jpg`;
-  if (!book.cover) return undefined;
-  try {
-    const response = await obsidianFetch(book.cover);
-    const clean = response.ok ? sanitizeJpeg(new Uint8Array(await response.arrayBuffer())) : null;
-    if (!clean) return undefined;
-    await folder(app, dir); await folder(app, `${dir}/_assets`);
-    await app.vault.createBinary(imagePath, clean.bytes.slice().buffer);
-    return `${book.isbn}.jpg`;
-  } catch (error) { if (error instanceof Failure) throw error; return undefined; /* no cover: the record still fills */ }
+  const name = `${book.isbn}.jpg`;
+  if (app.vault.getAbstractFileByPath(normalizePath(`${dir}/_assets/${name}`)) instanceof TFile) return name;
+  for (const url of await coverSources({ fetch: obsidianFetch }, book)) {
+    try {
+      const response = await obsidianFetch(url);
+      const jpeg = response.ok ? await toPublicJpeg(await response.arrayBuffer()) : undefined;
+      if (jpeg) return await writeCover(app, dir, name, jpeg);
+    } catch (error) { if (error instanceof Failure) throw error; /* try the next source */ }
+  }
+  return undefined;
+}
+
+const IMAGE = /^(jpe?g|png|webp|gif|avif)$/i;
+
+/** Pick an image in the vault (one you saved yourself, from anywhere) to become the open note's cover. */
+class CoverPicker extends FuzzySuggestModal<TFile> {
+  constructor(app: App, private choose: (file: TFile) => void) { super(app); this.setPlaceholder('書影にする画像を選ぶ'); }
+  getItems(): TFile[] { return this.app.vault.getFiles().filter(f => IMAGE.test(f.extension)).sort((a, b) => b.stat.mtime - a.stat.mtime); }
+  getItemText(file: TFile): string { return file.path; }
+  onChooseItem(file: TFile): void { this.choose(file); }
+}
+
+/** The command: re-encode a picked image as the note's cover, _assets/<isbn or note name>.jpg, and point cover at it. */
+export function setCoverFromImage(app: App): void {
+  const note = app.workspace.getActiveFile();
+  if (!note || note.extension !== 'md') { new Notice('書影を付けるノートを開いてください。'); return; }
+  new CoverPicker(app, image => { void (async () => {
+    const jpeg = await toPublicJpeg(await app.vault.readBinary(image));
+    if (!jpeg) { new Notice('この画像は読み込めませんでした。'); return; }
+    const fm = app.metadataCache.getFileCache(note)?.frontmatter ?? {};
+    const name = `${normalizeIsbn(String(fm.isbn ?? '')) ?? fileTitle(note.basename)}.jpg`;
+    await writeCover(app, note.parent?.path ?? '', name, jpeg, true);
+    await app.fileManager.processFrontMatter(note, front => { front.cover = `[[${name}]]`; });
+    new Notice(`書影を _assets/${name} に保存しました。元の画像はそのまま残っています。`, 6000);
+  })().catch(error => { new Notice('書影を保存できませんでした。'); console.error('Forester: book cover', error); }); }).open();
 }
 
 /** Fill the open note's empty book fields from the ISBN's record; its cover goes in _assets beside it. */
@@ -113,7 +166,7 @@ export function fillActiveBookNote(app: App): void {
   if (!file || file.extension !== 'md') { new Notice('書誌を埋めるノートを開いてください。'); return; }
   const fm = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
   const run = (isbn: string): void => { void fillBookNote(app, file, isbn).then(({ set, cover }) => {
-    new Notice(set.length ? `書誌を埋めました（${set.join(', ')}）。${cover ? '' : '書影は取れなかったので、JPEG を _assets に置いて cover に指定してください。'}` : '空いている項目はありませんでした。', 8000);
+    new Notice(set.length ? `書誌を埋めました（${set.join(', ')}）。${cover ? '' : '書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。'}` : '空いている項目はありませんでした。', 8000);
   }, error => {
     const code = error instanceof Failure ? error.code : 'failed';
     new Notice(`書誌を取れませんでした: ${MESSAGES[code] ?? code}`);
@@ -143,7 +196,7 @@ export class BookModal extends Modal {
       const { file, cover } = await createBookNote(this.app, this.isbn, this.root(), this.taken());
       this.close();
       await this.app.workspace.getLeaf(false).openFile(file);
-      new Notice(cover ? '読書ノートを作りました。' : '読書ノートを作りました。書影は取れなかったので、JPEG を _assets に置いて cover に指定してください。', cover ? 4000 : 10000);
+      new Notice(cover ? '読書ノートを作りました。' : '読書ノートを作りました。書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。', cover ? 4000 : 10000);
     } catch (error) {
       const code = error instanceof Failure ? error.code : 'failed';
       new Notice(`読書ノートを作れませんでした: ${MESSAGES[code] ?? code}`);

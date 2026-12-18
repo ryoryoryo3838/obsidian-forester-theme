@@ -173,3 +173,20 @@ export function fillBookFrontmatter(fm:Record<string,unknown>,book:Book,date:str
  put('cover',cover?'[['+cover+']]':undefined);
  return set;
 }
+
+/**
+ * Where a cover may be had, in order: openBD's (publishers consented), then
+ * Google Books' thumbnail. Each is tried until one decodes; the caller keeps
+ * it only re-encoded as a sanitized baseline JPEG.
+ */
+export async function coverSources(deps:BookDeps,book:Book):Promise<string[]>{
+ const sources=book.cover?[book.cover]:[];
+ try{
+  const r=await get(deps,'https://www.googleapis.com/books/v1/volumes?q=isbn:'+book.isbn,'google-unavailable');
+  const items=r?(JSON.parse(await r.text()) as {items?:{volumeInfo?:{imageLinks?:Record<string,string>}}[]}).items:undefined;
+  const links=items?.[0]?.volumeInfo?.imageLinks;
+  const url=links?.thumbnail??links?.smallThumbnail;
+  if(url&&/^https?:\/\/books\.google(?:usercontent)?\.com\//.test(url))sources.push(url.replace(/^http:/,'https:').replace(/&edge=curl/,''));
+ }catch{/* Google Books is only a fallback */}
+ return sources;
+}

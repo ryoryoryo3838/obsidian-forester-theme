@@ -6,7 +6,7 @@ import {hybridOptions} from '../src/hybrid-config';
 import {sanitizeJpeg} from '../src/hybrid-public-jpeg';
 import {Failure,bookNote,cleanAuthors,fileTitle,get,lookupBook,normalizeIsbn,parseNdl,searchBooks,type Fetch} from '../src/book';
 export {cleanAuthors,normalizeIsbn,parseNdl};
-export {fillBookFrontmatter} from '../src/book';
+export {coverSources,fillBookFrontmatter} from '../src/book';
 
 /**
  * Book note from an ISBN: openBD summary first, NDL Search fills gaps. Cover

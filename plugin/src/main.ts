@@ -26,7 +26,7 @@ import {
 	type TargetRange,
 } from "./forest";
 import { buildHeader, buildSlug, buildTaxonSpan, buildMetadata } from "./render";
-import { BookModal, fillActiveBookNote } from "./book-command";
+import { BookModal, fillActiveBookNote, setCoverFromImage } from "./book-command";
 import { taxonWithNumber } from "./forest";
 import {
 	anchorNamedSubtrees,
@@ -133,6 +133,12 @@ export default class ForesterPlugin extends Plugin {
 			id: "fill-book-record",
 			name: "Fill book record (ISBN or title search)",
 			callback: () => fillActiveBookNote(this.app),
+		});
+		// A cover from any image in the vault, re-encoded as the JPEG the site takes.
+		this.addCommand({
+			id: "set-book-cover",
+			name: "Set book cover from image",
+			callback: () => setCoverFromImage(this.app),
 		});
 
 		// "> [!career]": the period of each item in a column, as on the site.
