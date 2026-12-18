@@ -262,6 +262,21 @@ test('bare identity/file/alias collisions include disabled documents and remain 
   assert.equal(resolved.tree, file.root);
 });
 
+test('a bare name resolves to the note beside the source before a forest-wide identity', () => {
+  const ja = parse('---\nforester-id: research\n---\n# 研究\n', 'PUBLIC/research.tree.md');
+  const en = parse('---\nforester-id: research-en\n---\n# Research\n', 'PUBLIC/en/research.tree.md');
+  const jaAbout = parse('---\nforester-id: aboutme\n---\n![[research]]\n', 'PUBLIC/aboutme.tree.md');
+  const enAbout = parse('---\nforester-id: aboutme-en\n---\n![[research]]\n', 'PUBLIC/en/aboutme.tree.md');
+  const index = core.indexHybrid([ja, en, jaAbout, enAbout]);
+  assert.equal(core.resolveHybrid(index, 'research', enAbout.path).tree, en.root);
+  assert.equal(core.resolveHybrid(index, 'Research', enAbout.path).tree, en.root);
+  assert.equal(core.resolveHybrid(index, 'research', jaAbout.path).tree, ja.root);
+  // No tree note of that name beside it: the identity decides, wherever it lives.
+  const index2 = core.indexHybrid([ja, en, jaAbout]);
+  assert.equal(core.resolveHybrid(index2, 'aboutme', en.path).tree, jaAbout.root);
+  assert.equal(core.resolveHybrid(index, 'research-en', jaAbout.path).tree, en.root);
+});
+
 test('explicit paths, block IDs and nested same-note headings preserve ambiguity', () => {
   const a = parse('---\nforester-id: SAME\n---\n# Root\n## Parent ^p\n### Child ^child\n## Other\n### Child ^other-child\n## Duplicated\n## Duplicated\n', 'hybrid/Same.md');
   const b = parse('## Parent ^foreign\n', 'else/Same.md', { folders: ['else'] });
