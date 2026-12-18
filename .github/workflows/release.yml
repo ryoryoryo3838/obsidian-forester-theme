@@ -1,9 +1,15 @@
 name: Release plugin
 
+# A tag push releases that tag. A push to main whose manifest.json carries a
+# version with no tag yet releases that version too, tagging the pushed commit,
+# so a "release: X.Y.Z" commit is enough on its own.
 on:
   push:
+    branches: [main]
+    paths: [manifest.json]
     tags:
       - "*"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,7 +21,25 @@ jobs:
       - name: Check out tagged commit
         uses: actions/checkout@v4
 
+      - name: Decide the release tag
+        id: tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            echo "name=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          version=$(node -p 'require("./manifest.json").version')
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+            echo "Tag $version already exists; nothing to release."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Node.js
+        if: steps.tag.outputs.release == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -23,36 +47,41 @@ jobs:
           cache-dependency-path: plugin/package-lock.json
 
       - name: Validate release version
+        if: steps.tag.outputs.release == 'true'
         env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ steps.tag.outputs.name }}
         run: node scripts/check-release-version.mjs
 
       - name: Install plugin dependencies
+        if: steps.tag.outputs.release == 'true'
         working-directory: plugin
         run: npm ci
 
       - name: Build plugin
+        if: steps.tag.outputs.release == 'true'
         working-directory: plugin
         run: npm run build
 
       - name: Create or replace Pre-release assets
+        if: steps.tag.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.tag.outputs.name }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" \
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
               plugin/manifest.json \
               plugin/main.js \
               plugin/styles.css \
               --clobber
           else
-            gh release create "$GITHUB_REF_NAME" \
+            gh release create "$TAG" \
               plugin/manifest.json \
               plugin/main.js \
               plugin/styles.css \
-              --verify-tag \
+              --target "$GITHUB_SHA" \
               --prerelease \
               --latest=false \
-              --title "$GITHUB_REF_NAME" \
+              --title "$TAG" \
               --generate-notes
           fi
