@@ -327,9 +327,11 @@
    title. The Forester plugin wraps the period in .career-date and the rest in
    .career-what (src/career.ts), as the site's decorate.py does; without the
    plugin the rows keep their rules and the period stays at the start. On a
-   narrow pane the period stands above the rest. */
+   narrow pane the period stands above the rest. "> [!timeline]" (the notes
+   index, one writing per row) is set the same way, with a narrower column
+   for its single days. */
 
-.callout[data-callout="career"] {
+.callout:is([data-callout="career"], [data-callout="timeline"]) {
 	--callout-padding: 0;
 	--callout-border-width: 0;
 	--callout-radius: 0;
@@ -339,54 +341,58 @@
 	container-type: inline-size;
 }
 
-.callout[data-callout="career"] > .callout-title {
+.callout:is([data-callout="career"], [data-callout="timeline"]) > .callout-title {
 	display: none;
 }
 
-.callout[data-callout="career"] > .callout-content {
+.callout:is([data-callout="career"], [data-callout="timeline"]) > .callout-content {
 	padding: 0;
 }
 
-.callout[data-callout="career"] > .callout-content > :first-child {
+.callout:is([data-callout="career"], [data-callout="timeline"]) > .callout-content > :first-child {
 	margin-top: 0;
 }
 
-.callout[data-callout="career"] ul {
+.callout:is([data-callout="career"], [data-callout="timeline"]) ul {
 	list-style: none;
 	padding-inline-start: 0;
 	margin-inline-start: 0;
 }
 
-.callout[data-callout="career"] li {
+.callout:is([data-callout="career"], [data-callout="timeline"]) li {
 	padding: 8px 0;
 	margin-inline-start: 0;
 	border-top: 1px solid var(--forester-line);
 	overflow-wrap: anywhere;
 }
 
-.callout[data-callout="career"] li:has(> .career-date) {
+.callout:is([data-callout="career"], [data-callout="timeline"]) li:has(> .career-date) {
 	display: grid;
 	grid-template-columns: 11em minmax(0, 1fr);
 	align-items: baseline;
 	gap: 16px;
 }
 
-.callout[data-callout="career"] li:last-child {
+.callout:is([data-callout="career"], [data-callout="timeline"]) li:last-child {
 	border-bottom: 1px solid var(--forester-line);
 }
 
-.callout[data-callout="career"] li > :is(.list-bullet, .list-collapse-indicator) {
+.callout:is([data-callout="career"], [data-callout="timeline"]) li > :is(.list-bullet, .list-collapse-indicator) {
 	display: none;
 }
 
-.callout[data-callout="career"] .career-date {
+.callout:is([data-callout="career"], [data-callout="timeline"]) .career-date {
 	color: var(--forester-ink-muted);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
+.callout[data-callout="timeline"] li:has(> .career-date) {
+	grid-template-columns: 6.5em minmax(0, 1fr);
+}
+
 @container (max-width: 30rem) {
-	.callout[data-callout="career"] li:has(> .career-date) {
+	.callout:is([data-callout="career"], [data-callout="timeline"]) li:has(> .career-date) {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0;
 	}

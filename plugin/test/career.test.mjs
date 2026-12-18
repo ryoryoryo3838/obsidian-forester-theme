@@ -43,3 +43,14 @@ test("runs once per item", () => {
 	markCareer(callout);
 	assert.equal(callout.querySelectorAll(".career-date").length, 1);
 });
+
+test("timeline callouts: a day opens each item", () => {
+	const { document } = parseHTML(
+		'<div><div class="callout" data-callout="timeline"><ul><li>2026-12-11 <a href="#">記事</a>, note</li><li>2026年8月29日 日報</li></ul></div></div>',
+	);
+	const root = document.querySelector("div");
+	markCareer(root);
+	const dates = Array.from(root.querySelectorAll(".career-date")).map((x) => x.textContent);
+	assert.deepEqual(dates, ["2026-12-11", "2026年8月29日"]);
+	assert.equal(root.querySelector(".career-what").innerHTML, '<a href="#">記事</a>, note');
+});
