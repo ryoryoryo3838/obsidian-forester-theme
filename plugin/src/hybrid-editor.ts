@@ -55,8 +55,17 @@ class Label extends WidgetType {
 }
 class HybridWidget extends WidgetType {
   private cleanup?:()=>void;
-  constructor(readonly span:DisplaySpan,private path:string,private host:HybridEditorHost){super();}
-  eq(other:HybridWidget):boolean{return false; /* referenced title/body changes must rerender */}
+  constructor(readonly span:DisplaySpan,private path:string,private host:HybridEditorHost,readonly signature:string){super();}
+  /*
+   * Kept while nothing it shows has changed. The field rebuilds on every caret
+   * move, and a rebuilt embed starts empty and renders asynchronously: the
+   * content above the caret collapsed and regrew, so CodeMirror scrolled to a
+   * caret position measured against the wrong heights, and every fold inside
+   * the embed reopened. The signature covers the embedded tree's own source,
+   * its flags and number. Saving a note re-indexes the vault, which must not
+   * rebuild embeds whose tree is unchanged either.
+   */
+  eq(other:HybridWidget):boolean{return this.host===other.host&&this.path===other.path&&this.signature===other.signature;}
   toDOM(view:EditorView):HTMLElement {
     const el=document.createElement(this.span.kind==='embed'?'div':'span');
     el.className=`hybrid-${this.span.kind}`;
@@ -74,7 +83,8 @@ class HybridWidget extends WidgetType {
       else this.cleanup=this.host.renderEmbed(el,this.span.target??'',this.span.flags!,this.path)??undefined;
     }
     // Double-click deliberately enters the original source; selection rebuilds this field.
-    el.addEventListener('dblclick',()=>{view.dispatch({selection:{anchor:this.span.from}});view.focus();});
+    // An equal widget is kept while text above it moves, so ask the view where it is now.
+    el.addEventListener('dblclick',()=>{let at=this.span.from;try{at=view.posAtDOM(el);}catch{}view.dispatch({selection:{anchor:at}});view.focus();});
     return el;
   }
   destroy():void{this.cleanup?.();}
@@ -82,6 +92,14 @@ class HybridWidget extends WidgetType {
 }
 /** StateField, not ViewPlugin, so multiline/block replacements are valid CodeMirror decorations. */
 export function createHybridEditor(host:HybridEditorHost):Extension {
+  const signature=(span:DisplaySpan,path:string):string=>{
+    let shown='';
+    if(span.kind==='embed'&&!span.error){
+      const result=host.resolve(span.target??'',path);
+      shown=result.status==='resolved'?`${result.document.path}\u0000${result.tree.key}\u0000${result.document.source}`:result.status;
+    }
+    return JSON.stringify([span.kind,span.target,span.flags,span.text,span.raw,span.error])+'\u0000'+shown;
+  };
   const build=(state:EditorState):DecorationSet=>{
     const doc=host.document(state);
     if(!doc?.enabled)return Decoration.none;
@@ -110,7 +128,7 @@ export function createHybridEditor(host:HybridEditorHost):Extension {
     for(const span of plan.spans){
       if(span.to>state.doc.length||span.to<=span.from)continue;
       if(span.kind==='embed'&&host.nativeEmbed?.(span.target??'',doc.path))continue;
-      const spec=span.kind==='metadata'?{}:{widget:new HybridWidget(span,doc.path,host),block:span.kind==='embed'};
+      const spec=span.kind==='metadata'?{}:{widget:new HybridWidget(span,doc.path,host,signature(span,doc.path)),block:span.kind==='embed'};
       ranges.push(Decoration.replace(spec).range(span.from,span.to));
     }
     const backmatter=host.backmatter?.(doc,state);

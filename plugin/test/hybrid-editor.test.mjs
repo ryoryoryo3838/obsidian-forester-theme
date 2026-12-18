@@ -50,3 +50,20 @@ test('real CodeMirror omits inline TOC while keeping source, numbered headings a
  state=state.update({selection:{anchor:text.indexOf('## First')}}).state;
  assertNoToc(state);
 });
+test('a caret move keeps an embed widget equal, so its rendered body and folds are not rebuilt; a change to what it shows does not',async()=>{
+ const {parseHybrid,indexHybrid,resolveHybrid}=await import('./build/hybrid-core.mjs');
+ const options={folders:[],publicFolders:[],reservedIds:[]};
+ const text='---\nforester-mode: true\nforester-id: AAAAAA\n---\n# Main\n\n![[Book]]\n\nBelow.\n';
+ const parsed=parseHybrid('Main.md',text,options);
+ let book=parseHybrid('Book.md','---\nforester-id: BBBBBB\n---\n# Book\n\nBook body.\n',options);
+ const resolve=(target,path='Main.md')=>resolveHybrid(indexHybrid([parsed,book]),target,path);
+ const h={...host,document:()=>parsed,resolve};
+ let state=EditorState.create({doc:text,selection:{anchor:text.length},extensions:editor.createHybridEditor(h)});
+ const embed=s=>{let w;for(const ds of s.facet(EditorView.decorations))if(typeof ds.between==='function')ds.between(0,s.doc.length,(_a,_b,v)=>{if(v.spec.widget?.span?.kind==='embed')w=v.spec.widget;});return w;};
+ const first=embed(state);
+ state=state.update({selection:{anchor:text.indexOf('Below')+2}}).state;
+ assert.ok(first.eq(embed(state)),'same embed after a caret move');
+ book=parseHybrid('Book.md','---\nforester-id: BBBBBB\n---\n# Book\n\nChanged.\n',options);
+ state=state.update({selection:{anchor:text.length}}).state;
+ assert.ok(!first.eq(embed(state)),'the embedded source changed');
+});
