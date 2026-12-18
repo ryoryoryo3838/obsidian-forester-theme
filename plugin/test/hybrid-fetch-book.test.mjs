@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink } from 'node:
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fetchBook, normalizeIsbn, cleanAuthors, parseNdl } from '../dist/fetch-book.mjs';
+import { fetchBook, normalizeIsbn, cleanAuthors, parseNdl, fillBookFrontmatter } from '../dist/fetch-book.mjs';
 
 const ISBN = '9784062776813';
 const segment = (marker, payload) => Buffer.concat([Buffer.from([0xff, marker, (payload.length + 2) >> 8, (payload.length + 2) & 0xff]), payload]);
@@ -153,3 +153,15 @@ test('title sanitization strips link and path syntax from the file name only', (
   assert.equal(r.lines[0].path, 'PUBLIC/books/A B C D E.md');
   assert.match(await readFile(join(vault, r.lines[0].path), 'utf8'), /title: "A\/B: \[C\]#D\|E\?"/);
 }));
+
+test('filling an existing note sets only the missing or empty fields', () => {
+  const book = { isbn: ISBN, title: '喜嶋先生の静かな世界', authors: ['森博嗣'], year: '2013', publisher: '講談社', external: 'https://ndlsearch.ndl.go.jp/books/R1', sources: [] };
+  const fm = { 'forester-id': '373D9C', taxon: 'Book', title: null, venue: '', 'citation-authors': [], external: 'https://example.com/mine' };
+  const set = fillBookFrontmatter(fm, book, '2026-12-18', `${ISBN}.jpg`);
+  assert.deepEqual(set, ['title', 'dates', 'citation-authors', 'venue', 'publication-year', 'isbn', 'cover']);
+  assert.deepEqual(fm, { 'forester-id': '373D9C', taxon: 'Book', title: '喜嶋先生の静かな世界', venue: '講談社', 'citation-authors': ['森博嗣'],
+    external: 'https://example.com/mine', dates: '2026-12-18', 'publication-year': '2013', isbn: ISBN, cover: `[[${ISBN}.jpg]]` });
+  assert.deepEqual(fillBookFrontmatter(fm, book, '2026-12-19'), []);
+  const bare = {}; fillBookFrontmatter(bare, { isbn: ISBN, title: 'T', authors: [], sources: [] }, '2026-12-18');
+  assert.deepEqual(bare, { title: 'T', taxon: 'Book', dates: '2026-12-18', isbn: ISBN });
+});

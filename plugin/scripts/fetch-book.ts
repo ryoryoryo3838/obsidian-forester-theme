@@ -4,8 +4,9 @@ import {pathToFileURL} from 'node:url';
 import {drawHybridId,parseHybrid} from '../src/hybrid-core';
 import {hybridOptions} from '../src/hybrid-config';
 import {sanitizeJpeg} from '../src/hybrid-public-jpeg';
-import {Failure,bookNote,cleanAuthors,fileTitle,get,lookupBook,ndlQuery,normalizeIsbn,parseNdl,type Fetch} from '../src/book';
+import {Failure,bookNote,cleanAuthors,fileTitle,get,lookupBook,normalizeIsbn,parseNdl,searchBooks,type Fetch} from '../src/book';
 export {cleanAuthors,normalizeIsbn,parseNdl};
+export {fillBookFrontmatter} from '../src/book';
 
 /**
  * Book note from an ISBN: openBD summary first, NDL Search fills gaps. Cover
@@ -53,14 +54,7 @@ export async function fetchBook(argv:string[],deps:BookDeps):Promise<void>{
  }
  if(values.has('--search')){
   if(values.size!==(values.has('--creator')?2:1))throw new Failure('usage');
-  const creator=values.has('--creator')?'&creator='+encodeURIComponent(values.get('--creator')!):'';
-  const seen=new Set<string>();
-  for(const item of await ndlQuery(deps,'title='+encodeURIComponent(values.get('--search')!)+creator+'&mediatype=books&cnt=20')){
-   const isbn=item.isbns[0];
-   if(!isbn||seen.has(isbn))continue;
-   seen.add(isbn);
-   deps.out(JSON.stringify({isbn,title:[item.title,item.volume].filter(Boolean).join(' '),creator:item.creators.join('; '),publisher:item.publisher??'',issued:item.issued??''}));
-  }
+  for(const hit of await searchBooks(deps,values.get('--search')!,values.get('--creator')))deps.out(JSON.stringify(hit));
   return;
  }
  if(!values.has('--vault')||!values.has('--isbn')||values.has('--creator'))throw new Failure('usage');

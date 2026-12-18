@@ -1,5 +1,5 @@
-import { App, Modal, Notice, Setting, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
-import { Failure, USER_AGENT, bookNote, fileTitle, lookupBook, normalizeIsbn, type Fetch } from './book';
+import { App, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
+import { Failure, USER_AGENT, bookNote, fileTitle, fillBookFrontmatter, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
 
@@ -43,24 +43,86 @@ export async function createBookNote(app: App, input: string, root: string, take
   if (!name) throw new Failure('unsafe-title');
   const dir = normalizePath(root), notePath = normalizePath(`${dir}/${name}.md`);
   if (app.vault.getAbstractFileByPath(notePath)) throw new Failure('exists');
-  let cover: string | undefined;
-  if (book.cover) {
-    try {
-      const response = await obsidianFetch(book.cover);
-      const clean = response.ok ? sanitizeJpeg(new Uint8Array(await response.arrayBuffer())) : null;
-      if (clean) {
-        await folder(app, dir); await folder(app, `${dir}/_assets`);
-        const imagePath = normalizePath(`${dir}/_assets/${isbn}.jpg`);
-        if (app.vault.getAbstractFileByPath(imagePath)) throw new Failure('exists');
-        await app.vault.createBinary(imagePath, clean.bytes.slice().buffer);
-        cover = `${isbn}.jpg`;
-      }
-    } catch (error) { if (error instanceof Failure) throw error; /* no cover: the note still opens */ }
-  }
+  const cover = await saveCover(app, book, dir);
   await folder(app, dir);
-  const today = new Date(), date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  const file = await app.vault.create(notePath, bookNote(book, drawHybridId(taken), date, cover));
+  const file = await app.vault.create(notePath, bookNote(book, drawHybridId(taken), today(), cover));
   return { file, cover: !!cover };
+}
+
+const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+/**
+ * openBD's cover, when it is a baseline JPEG, saved sanitized as
+ * <dir>/_assets/<isbn>.jpg (an existing file of that name is kept and used).
+ * Returns its file name, or undefined when there is none to save.
+ */
+async function saveCover(app: App, book: Book, dir: string): Promise<string | undefined> {
+  const imagePath = normalizePath(`${dir}/_assets/${book.isbn}.jpg`);
+  if (app.vault.getAbstractFileByPath(imagePath) instanceof TFile) return `${book.isbn}.jpg`;
+  if (!book.cover) return undefined;
+  try {
+    const response = await obsidianFetch(book.cover);
+    const clean = response.ok ? sanitizeJpeg(new Uint8Array(await response.arrayBuffer())) : null;
+    if (!clean) return undefined;
+    await folder(app, dir); await folder(app, `${dir}/_assets`);
+    await app.vault.createBinary(imagePath, clean.bytes.slice().buffer);
+    return `${book.isbn}.jpg`;
+  } catch (error) { if (error instanceof Failure) throw error; return undefined; /* no cover: the record still fills */ }
+}
+
+/** Fill the open note's empty book fields from the ISBN's record; its cover goes in _assets beside it. */
+export async function fillBookNote(app: App, file: TFile, isbn: string): Promise<{ set: string[]; cover: boolean }> {
+  const book = await lookupBook({ fetch: obsidianFetch }, isbn);
+  if (!book?.title) throw new Failure('not-found');
+  const current = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+  const cover = typeof current.cover === 'string' && current.cover.trim() ? undefined : await saveCover(app, book, file.parent?.path ?? '');
+  let set: string[] = [];
+  await app.fileManager.processFrontMatter(file, fm => { set = fillBookFrontmatter(fm, book, today(), cover); });
+  return { set, cover: !!cover };
+}
+
+/** The ISBN to fill from: typed as one, or picked from an NDL Search title search. */
+export class BookSearchModal extends SuggestModal<BookHit> {
+  private timer?: number;
+  constructor(app: App, private initial: string, private choose: (isbn: string) => void) {
+    super(app);
+    this.setPlaceholder('書名で検索、または ISBN');
+    this.emptyStateText = '見つかりません（書名を変えるか ISBN を入れてください）';
+  }
+  onOpen(): void { super.onOpen(); this.inputEl.value = this.initial; this.inputEl.dispatchEvent(new Event('input')); }
+  getSuggestions(query: string): Promise<BookHit[]> {
+    const isbn = normalizeIsbn(query.trim());
+    if (isbn) return Promise.resolve([{ isbn, title: `ISBN ${isbn}`, creator: '', publisher: '', issued: '' }]);
+    window.clearTimeout(this.timer);
+    if (query.trim().length < 2) return Promise.resolve([]);
+    // NDL Search is asked once typing pauses, not on every key.
+    return new Promise(resolve => { this.timer = window.setTimeout(() => {
+      searchBooks({ fetch: obsidianFetch }, query.trim()).then(resolve, () => { new Notice('NDL サーチに接続できません。'); resolve([]); });
+    }, 400); });
+  }
+  renderSuggestion(hit: BookHit, el: HTMLElement): void {
+    el.createDiv({ text: hit.title });
+    el.createEl('small', { text: [hit.creator, hit.publisher, hit.issued, hit.isbn].filter(Boolean).join(' · ') });
+  }
+  onChooseSuggestion(hit: BookHit): void { this.choose(hit.isbn); }
+}
+
+/** The command: the note's own isbn when it has one, otherwise a search. */
+export function fillActiveBookNote(app: App): void {
+  const file = app.workspace.getActiveFile();
+  if (!file || file.extension !== 'md') { new Notice('書誌を埋めるノートを開いてください。'); return; }
+  const fm = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+  const run = (isbn: string): void => { void fillBookNote(app, file, isbn).then(({ set, cover }) => {
+    new Notice(set.length ? `書誌を埋めました（${set.join(', ')}）。${cover ? '' : '書影は取れなかったので、JPEG を _assets に置いて cover に指定してください。'}` : '空いている項目はありませんでした。', 8000);
+  }, error => {
+    const code = error instanceof Failure ? error.code : 'failed';
+    new Notice(`書誌を取れませんでした: ${MESSAGES[code] ?? code}`);
+    if (!(error instanceof Failure)) console.error('Forester: book record', error);
+  }); };
+  const isbn = normalizeIsbn(String(fm.isbn ?? ''));
+  if (isbn) { run(isbn); return; }
+  const title = typeof fm.title === 'string' && fm.title.trim() ? fm.title.trim() : file.basename;
+  new BookSearchModal(app, title, run).open();
 }
 
 export class BookModal extends Modal {

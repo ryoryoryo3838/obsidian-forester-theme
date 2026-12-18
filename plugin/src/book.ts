@@ -87,6 +87,20 @@ export const ndlQuery=async(deps:BookDeps,query:string)=>{
 };
 
 
+export interface BookHit{isbn:string;title:string;creator:string;publisher:string;issued:string;}
+/** NDL Search by title (and creator): one hit per ISBN, in NDL's order. */
+export async function searchBooks(deps:BookDeps,title:string,creator?:string):Promise<BookHit[]>{
+ const seen=new Set<string>(),hits:BookHit[]=[];
+ const query='title='+encodeURIComponent(title)+(creator?'&creator='+encodeURIComponent(creator):'')+'&mediatype=books&cnt=20';
+ for(const item of await ndlQuery(deps,query)){
+  const isbn=item.isbns[0];
+  if(!isbn||seen.has(isbn))continue;
+  seen.add(isbn);
+  hits.push({isbn,title:[item.title,item.volume].filter(Boolean).join(' '),creator:item.creators.join('; '),publisher:item.publisher??'',issued:item.issued??''});
+ }
+ return hits;
+}
+
 /** The book's record from openBD, then NDL Search; undefined when neither knows the ISBN. */
 export async function lookupBook(deps:BookDeps,isbn:string):Promise<Book|undefined>{
  const book:Book={isbn,authors:[],sources:[]};
@@ -138,4 +152,24 @@ export function bookNote(book:Book,id:string,date:string,cover?:string):string{
   '',
   '',
  ].join('\n');
+}
+
+const blank=(value:unknown)=>value===undefined||value===null||(typeof value==='string'&&!value.trim())||(Array.isArray(value)&&!value.length);
+/**
+ * Fill a note's front matter from the book's record: only the fields that are
+ * missing or empty, so what the note already says stays. Returns the keys set.
+ */
+export function fillBookFrontmatter(fm:Record<string,unknown>,book:Book,date:string,cover?:string):string[]{
+ const set:string[]=[];
+ const put=(key:string,value:unknown)=>{if(blank(value)||!blank(fm[key]))return;fm[key]=value;set.push(key);};
+ put('title',book.title);
+ put('taxon','Book');
+ put('dates',date);
+ put('citation-authors',book.authors.length?[...book.authors]:undefined);
+ put('venue',book.publisher);
+ put('publication-year',book.year);
+ put('isbn',book.isbn);
+ put('external',book.external);
+ put('cover',cover?'[['+cover+']]':undefined);
+ return set;
 }

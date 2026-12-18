@@ -26,7 +26,7 @@ import {
 	type TargetRange,
 } from "./forest";
 import { buildHeader, buildSlug, buildTaxonSpan, buildMetadata } from "./render";
-import { BookModal } from "./book-command";
+import { BookModal, fillActiveBookNote } from "./book-command";
 import { taxonWithNumber } from "./forest";
 import {
 	anchorNamedSubtrees,
@@ -127,6 +127,12 @@ export default class ForesterPlugin extends Plugin {
 			id: "create-book-note",
 			name: "Create book note from ISBN",
 			callback: () => new BookModal(this.app, () => this.settings.bookFolder?.trim() || "PUBLIC/books", () => this.hybridController?.takenIds() ?? []).open(),
+		});
+		// The open note's empty book fields, from its isbn or a title search.
+		this.addCommand({
+			id: "fill-book-record",
+			name: "Fill book record (ISBN or title search)",
+			callback: () => fillActiveBookNote(this.app),
 		});
 
 		// "> [!career]": the period of each item in a column, as on the site.
