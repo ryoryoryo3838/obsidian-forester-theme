@@ -415,13 +415,22 @@ body.forester-hide-slugs a.slug {
 .hybrid-sidebar .hybrid-sidebar-empty { color: var(--text-muted); }
 .hybrid-sidebar .hybrid-sidebar-error { color: var(--text-error); overflow-wrap: anywhere; }
 
-/* v0.6 `-e` embeds: collapsed like Forester's `mainmatter collapsed`, opened in place. */
+/* v0.6 `-e` embeds: collapsed like Forester's `mainmatter collapsed`. As
+   on the site (miya.css), the heading opens and closes the tree, and a closed
+   one ends its title with a muted " …"; without a heading a bare "…" does. */
+.hybrid-embed-toggle-heading { cursor: pointer; }
+.hybrid-embed-collapsed > .hybrid-tree-header > :is(h1, h2)::after {
+  content: " …";
+  color: var(--text-muted);
+  font-weight: 400;
+}
 .hybrid-embed-toggle {
   appearance: none;
   background: none;
   border: 0;
   box-shadow: none;
-  padding: 0 0.3em;
+  padding: 0;
+  height: auto;
   font: inherit;
   color: var(--text-muted);
   cursor: pointer;

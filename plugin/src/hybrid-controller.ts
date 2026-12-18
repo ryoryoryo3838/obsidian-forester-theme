@@ -1332,12 +1332,28 @@ export class HybridController {
     }
     const body = el.ownerDocument.createElement('div'); body.className = 'hybrid-tree-body'; el.append(body);
     if (flags.expanded === false) {
-      // `-e`: collapsed like Forester's `mainmatter collapsed`; the toggle opens it in place.
-      el.classList.add('hybrid-embed-collapsed'); body.hidden = true;
-      const toggle = el.ownerDocument.createElement('button'); toggle.type = 'button'; toggle.className = 'hybrid-embed-toggle';
-      const sync = () => { toggle.textContent = body.hidden ? '▸' : '▾'; toggle.setAttribute('aria-expanded', String(!body.hidden)); };
-      sync(); el.insertBefore(toggle, body);
-      component.registerDomEvent(toggle, 'click', event => { event.preventDefault(); body.hidden = !body.hidden; sync(); });
+      // `-e`: collapsed like Forester's `mainmatter collapsed`. As on the site,
+      // the tree's own heading opens and closes it, and a closed one says there
+      // is more behind its title with " …" (the theme draws it). Links in the
+      // heading keep their own clicks. Without a heading (`-h -e`) a bare "…"
+      // stands in for it.
+      body.hidden = true;
+      const heading = el.querySelector<HTMLElement>(':scope > .hybrid-tree-header > :is(h1, h2)');
+      const toggle = heading ?? el.ownerDocument.createElement('button');
+      if (!heading) { (toggle as HTMLButtonElement).type = 'button'; toggle.className = 'hybrid-embed-toggle'; toggle.textContent = '…'; el.insertBefore(toggle, body); }
+      else { toggle.classList.add('hybrid-embed-toggle-heading'); toggle.tabIndex = 0; toggle.setAttribute('role', 'button'); }
+      const sync = () => { el.classList.toggle('hybrid-embed-collapsed', body.hidden); toggle.setAttribute('aria-expanded', String(!body.hidden)); if (!heading) toggle.hidden = !body.hidden; };
+      const flip = () => { body.hidden = !body.hidden; sync(); };
+      sync();
+      component.registerDomEvent(toggle, 'click', event => {
+        if ((event.target as Element | null)?.closest?.('a, .hybrid-slug, .hybrid-taxon-link')) return;
+        event.preventDefault(); flip();
+      });
+      component.registerDomEvent(toggle, 'keydown', event => {
+        if (event.target !== toggle || (event.key !== 'Enter' && event.key !== ' ')) return;
+        event.preventDefault(); flip();
+      });
+      component.register(() => { el.classList.remove('hybrid-embed-collapsed'); if (heading) { heading.classList.remove('hybrid-embed-toggle-heading'); heading.removeAttribute('role'); heading.removeAttribute('tabindex'); heading.removeAttribute('aria-expanded'); } });
     }
     let cancelled = false; component.register(() => { cancelled = true; this.renderedTrees.delete(el); });
     const section = this.sectionSource(doc, tree, index);
