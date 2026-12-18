@@ -178,3 +178,6 @@ export function debounce(fn, delay) { let timer; return (...args) => { clearTime
 for (const [name, fn] of Object.entries({ addClass(...names) { this.classList.add(...names); }, removeClass(...names) { this.classList.remove(...names); }, toggleClass(name, on) { this.classList.toggle(name, on); }, empty() { this.replaceChildren(); }, createEl(tag, attrs = {}) { const el = document.createElement(tag); if (attrs.text) el.textContent = attrs.text; if (attrs.cls) el.className = attrs.cls; this.append(el); return el; } })) {
   if (!window.HTMLElement.prototype[name]) window.HTMLElement.prototype[name] = fn;
 }
+export class TFolder { constructor(path) { this.path = path; this.children = []; } }
+export async function requestUrl() { throw new Error('network is not available in tests'); }
+export const normalizePath = path => String(path).replace(/\\/g, '/').replace(/\/+/g, '/').replace(/^\/|\/$/g, '');

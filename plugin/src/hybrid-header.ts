@@ -3,6 +3,8 @@ export interface HeaderHost {
   resolve(target:string,path:string):HybridResolution;
   open(target:string,path:string):void;
   register(cleanup:()=>void):void;
+  /** A vault image's resource URL, for a book note's cover. */
+  image?(target:string,path:string):string|undefined;
 }
 /** Meta-line date labels, without treating note authors as citation authors. */
 function dateLabel(value:string):string {
@@ -43,7 +45,37 @@ const META_LINE=['position','institution','venue','source','doi','orcid','extern
 const META_HREF:Partial<Record<typeof META_LINE[number],(value:string)=>[string,string]>>={
   doi:v=>['https://www.doi.org/'+v,v],orcid:v=>['https://orcid.org/'+v,v],external:v=>[v,v],slides:v=>[v,'Slides'],video:v=>[v,'Video'],
 };
+const isBook=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='book';
+/** NDL Search and the like read better by name than by URL. */
+const RECORD_HOSTS:Record<string,string>={'ndlsearch.ndl.go.jp':'NDLサーチ','ci.nii.ac.jp':'CiNii Books','www.hanmoto.com':'版元ドットコム'};
+/**
+ * A book note (taxon Book) opens with its record, as on the site: the cover
+ * (`cover: "[[x.jpg]]"`) beside the authors, publisher, year, ISBN and
+ * catalogue record, one field per row. venue and external leave the meta line.
+ */
+function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
+  const p=tree.meta.properties??{},rows:[string,string|HTMLElement][]=[];
+  if(tree.meta.citationAuthors.length)rows.push(['著者',tree.meta.citationAuthors.join(', ')]);
+  if(p.venue?.length)rows.push(['出版',p.venue.join(', ')]);
+  if(tree.meta.publicationYear)rows.push(['出版年',tree.meta.publicationYear]);
+  if(p.isbn?.length)rows.push(['ISBN',p.isbn[0]]);
+  const url=p.external?.[0];
+  if(url){const a=dom.createElement('a');a.className='external-link';a.href=url;a.target='_blank';a.rel='noopener';
+    let host='';try{host=new URL(url).host;}catch{/* shown as written */}
+    a.textContent=RECORD_HOSTS[host]??(host||url);rows.push(['書誌',a]);}
+  const coverValue=p.cover?.[0]?.trim(),target=coverValue?(/^\[\[([^\]|#\r\n]+)/.exec(coverValue)?.[1]??coverValue).trim():undefined;
+  const src=target?host.image?.(target,tree.path):undefined;
+  if(!rows.length&&!src)return null;
+  const record=dom.createElement('div');record.className='book-record';
+  if(src){const img=dom.createElement('img');img.className='book-cover';img.src=src;img.alt='';record.append(img);}
+  if(rows.length){const list=dom.createElement('ul');list.className='book-fields';
+    for(const [field,value] of rows){const li=dom.createElement('li'),name=dom.createElement('span'),text=dom.createElement('span');
+      name.className='book-field';name.textContent=field;text.className='book-value';text.append(value);li.append(name,text);list.append(li);}
+    record.append(list);}
+  return record;
+}
 export function hasMetadata(tree:HybridTree):boolean {
+  if(isBook(tree))return true;
   return tree.meta.dates.length>0||tree.meta.authors.length>0||!!tree.meta.contributors?.length||META_LINE.some(key=>tree.meta.properties?.[key]?.length);
 }
 export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
@@ -56,12 +88,15 @@ export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTM
     tree.meta.authors.forEach((value,i)=>{if(i)address.append(dom.createTextNode(', '));relationText(address,value,tree.path,host);});
     if(contributors.length){address.append(dom.createTextNode(' with contributions from '));contributors.forEach((value,i)=>{if(i)address.append(dom.createTextNode(', '));relationText(address,value,tree.path,host);});}
     item().append(address);}
-  for(const key of META_LINE)for(const value of tree.meta.properties?.[key]??[]){
+  const book=isBook(tree);
+  for(const key of META_LINE)if(!(book&&(key==='venue'||key==='external')))for(const value of tree.meta.properties?.[key]??[]){
     const href=META_HREF[key]?.(value);
     if(!href){relationText(item(),value,tree.path,host);continue;}
     const a=dom.createElement('a');a.className='external-link';a.href=href[0];a.textContent=href[1];a.target='_blank';a.rel='noopener';item().append(a);
   }
-  return list.childElementCount?el:null;
+  if(!list.childElementCount)list.remove();
+  const record=book?renderBookRecord(dom,tree,host):null;if(record)el.append(record);
+  return el.childElementCount?el:null;
 }
 /** `placed`: an embed that sits in a note's outline is headed like that note's sections (h2, number inline), whatever its own level. */
 export function renderTreeHeader(dom:Document,tree:HybridTree,label:string,host:HeaderHost,showMetadata=true,placed=false):HTMLElement {

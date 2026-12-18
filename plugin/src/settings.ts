@@ -10,6 +10,8 @@ export interface ForesterSettings {
   treeLinkSuggest: boolean;
   /** The published site's address; a pasted URL under it becomes an internal tree link. Empty turns this off. */
   siteUrl: string;
+  /** Where "Create book note from ISBN" puts book notes (their covers go in its _assets). */
+  bookFolder: string;
   /** Also show context, references, backlinks and related at the end of the note; the Forester sidebar always has them. */
   noteBackmatter: boolean;
 	/** Rewrite `![[x]]` into a Forester transclusion block. */
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: ForesterSettings = {
   hybrid: { ...DEFAULT_HYBRID, folders: [], excludedFolders: [], publicFolders: [], reservedIds: [] },
   treeLinkSuggest: true,
   siteUrl: '',
+  bookFolder: 'PUBLIC/books',
   noteBackmatter: false,
 	transclusionHeaders: true,
 	numberSubtrees: true,
@@ -91,6 +94,13 @@ export class ForesterSettingTab extends PluginSettingTab {
       .setDesc('Pasting a URL of a page on this site (for example https://example.net/claim-001/) inserts a link to that tree instead. Leave empty to paste URLs as they are.')
       .addText(text => text.setPlaceholder('https://example.net/').setValue(this.plugin.settings.siteUrl ?? '').onChange(async value => {
         this.plugin.settings.siteUrl = value.trim();
+        await this.plugin.saveSettings();
+      }));
+    new Setting(containerEl)
+      .setName('Book notes folder')
+      .setDesc('“Create book note from ISBN” makes the note here and saves its cover in _assets inside it.')
+      .addText(text => text.setPlaceholder('PUBLIC/books').setValue(this.plugin.settings.bookFolder ?? '').onChange(async value => {
+        this.plugin.settings.bookFolder = value.trim();
         await this.plugin.saveSettings();
       }));
     new Setting(containerEl)

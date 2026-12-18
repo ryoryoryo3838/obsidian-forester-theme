@@ -334,3 +334,18 @@ test('v0.6: a private note without zotflow keys stays [非公開] even with a ci
   assert.deepEqual(result.forest.trees.map(t => t.id), ['PUBLICA']);
   assert.ok(!JSON.stringify(result).includes('CANARY'));
 });
+
+test('a book note: cover property opens the content as a vetted JPEG, isbn is a property, cover never a meta', () => {
+  const sha = 'a'.repeat(64), jpeg = { sha256: sha, mime: 'image/jpeg', bytes: 10, width: 300, height: 450 };
+  const book = doc('books/Book.md', '---\nforester-id: BOOKA\ntitle: Book A\ntaxon: Book\npublish: true\nisbn: "9784003368916"\ncover: "[[9784003368916.jpg]]"\n---\nNotes.\n');
+  const result = projectPublicForest(indexHybrid([book]), { images: new Map([['books/_assets/9784003368916.jpg', jpeg]]) });
+  assert.deepEqual(result.diagnostics, []);
+  const [tree] = result.forest.trees;
+  assert.deepEqual(tree.properties, { isbn: ['9784003368916'] });
+  assert.deepEqual(tree.content[0], { kind: 'image', sha256: sha, alt: '' });
+  assert.deepEqual(result.forest.assets, [jpeg]);
+  // Not in the vetted catalog (or not a JPEG): refused, never published as a link.
+  for (const cover of ['"[[missing.jpg]]"', '"[[cover.png]]"', 'https://example.com/cover.jpg'])
+    blocked(projectPublicForest(indexHybrid([doc('books/Book.md', `---\nforester-id: BOOKA\ntitle: Book A\npublish: true\ncover: ${cover}\n---\n`)]), { images: new Map() }), 'unvetted-asset');
+  blocked(project(publicDoc('', 'isbn: "978 CANARY"\n')), 'unsafe-public-property');
+});

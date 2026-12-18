@@ -1,0 +1,141 @@
+/**
+ * Book notes from an ISBN, shared by the Obsidian command and the fetch-book
+ * CLI: openBD's summary first, NDL Search fills the gaps. The cover comes only
+ * from openBD (its licence), and only as a URL; the caller downloads it and
+ * keeps it only as a sanitized baseline JPEG. Pure: the caller gives fetch.
+ */
+export type Fetch=(url:string,init?:{headers?:Record<string,string>;signal?:AbortSignal})=>Promise<{ok:boolean;status:number;text():Promise<string>;arrayBuffer():Promise<ArrayBuffer>}>;
+export interface BookDeps{fetch:Fetch;}
+export interface Book{isbn:string;title?:string;authors:string[];year?:string;publisher?:string;external?:string;cover?:string;sources:string[];}
+export interface NdlItem{isbns:string[];title?:string;volume?:string;creators:string[];publisher?:string;issued?:string;link?:string;}
+
+export const USER_AGENT='forester-hybrid-fetch-book/1.0 (+personal Obsidian book notes; contact via repository)';
+const OPENBD='https://api.openbd.jp/v1/get?isbn=',NDL='https://ndlsearch.ndl.go.jp/api/opensearch';
+/** A generic failure code: no paths, URLs or remote payloads. */
+export class Failure extends Error{constructor(readonly code:string){super(code);}}
+
+/** ISBN-10/13 with checksum; returns ISBN-13 digits or undefined. */
+export function normalizeIsbn(input:string):string|undefined{
+ const s=input.replace(/[-\s]/g,'').toUpperCase();
+ if(/^\d{13}$/.test(s)){
+  const sum=[...s].reduce((a,c,i)=>a+Number(c)*(i%2?3:1),0);
+  return sum%10===0&&/^97[89]/.test(s)?s:undefined;
+ }
+ if(/^\d{9}[\dX]$/.test(s)){
+  const sum=[...s].reduce((a,c,i)=>a+(c==='X'?10:Number(c))*(10-i),0);
+  if(sum%11)return undefined;
+  const body='978'+s.slice(0,9),check=(10-[...body].reduce((a,c,i)=>a+Number(c)*(i%2?3:1),0)%10)%10;
+  return body+check;
+ }
+ return undefined;
+}
+
+const entities=(s:string)=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&(lt|gt|quot|apos|amp|#\d+|#x[0-9a-f]+);/gi,(_,e:string)=>{
+ const k=e.toLowerCase();
+ if(k[0]==='#')return String.fromCodePoint(k[1]==='x'?parseInt(k.slice(2),16):parseInt(k.slice(1),10));
+ return ({lt:'<',gt:'>',quot:'"',apos:"'",amp:'&'} as Record<string,string>)[k];
+}).trim();
+const tags=(xml:string,name:string,attr?:RegExp)=>[...xml.matchAll(new RegExp(`<${name}(\\s[^>]*)?>([\\s\\S]*?)</${name}>`,'g'))].filter(m=>!attr||attr.test(m[1]??'')).map(m=>entities(m[2])).filter(Boolean);
+
+/** NDL OpenSearch RSS → items. Regex over a fixed vocabulary; no entity expansion beyond the XML five. */
+export function parseNdl(xml:string):NdlItem[]{
+ return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([,x])=>{
+  const link=tags(x,'link')[0];
+  return {
+   isbns:tags(x,'dc:identifier',/dcndl:ISBN(13)?"/).map(normalizeIsbn).filter((v):v is string=>!!v),
+   title:tags(x,'dc:title')[0],volume:tags(x,'dcndl:volume')[0],creators:tags(x,'dc:creator'),
+   publisher:tags(x,'dc:publisher')[0],issued:tags(x,'dcterms:issued')[0]??tags(x,'dc:date')[0],
+   link:link&&/^https:\/\/ndlsearch\.ndl\.go\.jp\/books\/[A-Za-z0-9_-]+$/.test(link)?link:undefined,
+  };
+ });
+}
+
+const AUTHOR_ROLES=/^(著|作|文|原作|原著|編|編著|著者|作者|共著|ほか著|他著)$/;
+const ANY_ROLE=/^(著|作|文|原作|原著|編|編著|著者|作者|共著|ほか著|他著|訳|翻訳|共訳|監訳|絵|画|イラスト|監修|解説|写真)$/;
+/** "森, 博嗣, 1957-" → "森博嗣"; "Smith, John, 1950-" → "John Smith". */
+function heading(name:string):string{
+ const parts=name.split(/\s*,\s*/).filter(p=>p&&!/^\d/.test(p));
+ if(parts.length<2)return parts[0]??'';
+ return /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(parts[0])?parts[0]+parts[1]:parts[1]+' '+parts[0];
+}
+/** Split openBD/NDL author strings into names, dropping obvious role suffixes; keep only authors when roles are explicit. */
+export function cleanAuthors(raw:string[]):string[]{
+ const entries:{name:string;role?:string}[]=[];
+ for(const value of raw){
+  const roled=[...value.matchAll(/([^／\s][^／]*?)\s*／\s*([^\s／]+)/g)];
+  if(roled.length){for(const [,name,role] of roled)entries.push({name,role});continue;}
+  let name=value.trim(),role:string|undefined,m=/^(.*?)\s*\[([^\]]+)\]$/.exec(name);
+  if(m){name=m[1];role=m[2];}
+  else if((m=/^(.*\S)\s+(\S+)$/.exec(name))&&ANY_ROLE.test(m[2])){name=m[1];role=m[2];}
+  entries.push({name,role});
+ }
+ const named=entries.map(e=>({...e,name:heading(e.name.trim()).replace(/\s+/g,' ').trim()})).filter(e=>e.name);
+ const authors=named.filter(e=>!e.role||AUTHOR_ROLES.test(e.role));
+ return [...new Set((authors.length?authors:named).map(e=>e.name))];
+}
+
+export async function get(deps:BookDeps,url:string,code:string):Promise<{text():Promise<string>;arrayBuffer():Promise<ArrayBuffer>}|undefined>{
+ let response;
+ try{response=await deps.fetch(url,{headers:{'User-Agent':USER_AGENT},signal:AbortSignal.timeout(10000)});}catch{throw new Failure(code);}
+ if(response.status===404)return undefined;
+ if(!response.ok)throw new Failure(code);
+ return response;
+}
+export const ndlQuery=async(deps:BookDeps,query:string)=>{
+ const r=await get(deps,NDL+'?'+query,'ndl-unavailable');
+ try{return r?parseNdl(await r.text()):[];}catch{throw new Failure('ndl-unavailable');}
+};
+
+
+/** The book's record from openBD, then NDL Search; undefined when neither knows the ISBN. */
+export async function lookupBook(deps:BookDeps,isbn:string):Promise<Book|undefined>{
+ const book:Book={isbn,authors:[],sources:[]};
+ const bd=await get(deps,OPENBD+isbn,'openbd-unavailable');
+ let record:unknown;
+ try{record=bd?JSON.parse(await bd.text())?.[0]:undefined;}catch{throw new Failure('openbd-unavailable');}
+ const summary=record&&typeof record==='object'?(record as {summary?:Record<string,unknown>}).summary:undefined;
+ if(summary&&typeof summary==='object'){
+  const s=(k:string)=>typeof summary[k]==='string'&&(summary[k] as string).trim()?(summary[k] as string).trim():undefined;
+  book.title=s('title')?.split(' = ')[0].trim()||undefined;book.authors=s('author')?cleanAuthors([s('author')!]):[];
+  book.year=/^(\d{4})/.exec(s('pubdate')??'')?.[1];book.publisher=s('publisher');
+  const cover=s('cover');if(cover&&/^https:\/\/[^\s]+$/.test(cover))book.cover=cover;
+  book.sources.push('openbd');
+ }
+ const ndl=(await ndlQuery(deps,'isbn='+isbn)).find(item=>item.isbns.includes(isbn));
+ if(ndl){
+  book.title??=[ndl.title,ndl.volume].filter(Boolean).join(' ')||undefined;
+  if(!book.authors.length)book.authors=cleanAuthors(ndl.creators);
+  book.year??=/(\d{4})/.exec(ndl.issued??'')?.[1];
+  book.publisher??=ndl.publisher;
+  book.external=ndl.link;
+  book.sources.push('ndl');
+ }
+ return book.title?book:undefined;
+}
+
+export const fileTitle=(title:string)=>title.normalize('NFC').replace(/[\u0000-\u001f\u007f\\/:*?"<>|#^[\]]/g,' ').replace(/\s+/g,' ').trim().replace(/^\.+/,'').slice(0,120).trim();
+const yamlString=(s:string)=>JSON.stringify(s);
+
+/**
+ * The note: front matter only (the reading notes are the body). The cover,
+ * when there is one, is `cover: "[[<file>]]"`; the site and the hybrid header
+ * set it beside the record. `date` is the day the note is made.
+ */
+export function bookNote(book:Book,id:string,date:string,cover?:string):string{
+ return [
+  '---',
+  `forester-id: ${/^[0-9]+E[0-9]+$/.test(id)?yamlString(id):id}`,
+  `title: ${yamlString(book.title??'')}`,
+  'taxon: Book',
+  `dates: ${date}`,
+  'citation-authors:'+(book.authors.length?'\n'+book.authors.map(a=>'  - '+yamlString(a)).join('\n'):' []'),
+  ...(book.publisher?[`venue: ${yamlString(book.publisher)}`]:[]),
+  ...(book.year?[`publication-year: ${yamlString(book.year)}`]:[]),
+  `isbn: ${yamlString(book.isbn)}`,
+  ...(book.external?[`external: ${yamlString(book.external)}`]:[]),
+  ...(cover?[`cover: ${yamlString('[['+cover+']]')}`]:[]),
+  '---',
+  '',
+  '',
+ ].join('\n');
+}

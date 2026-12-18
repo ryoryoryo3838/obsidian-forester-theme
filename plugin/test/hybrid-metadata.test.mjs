@@ -272,3 +272,28 @@ PRIVATE-CHILD-CANARY
     diagnostics: [],
   });
 });
+
+test('a book note shows its record under the meta line: cover beside one field per row, venue/external off the meta line', async () => {
+  const { parseHTML } = await import('linkedom');
+  const { document } = parseHTML('<html><body></body></html>');
+  const { outputFiles: [header] } = await build({
+    entryPoints: [fileURLToPath(new URL('../src/hybrid-header.ts', import.meta.url))],
+    bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'warning',
+  });
+  const { renderMetadata, hasMetadata } = await import(`data:text/javascript;base64,${Buffer.from(header.text).toString('base64')}`);
+  const tree = parse('---\ntitle: 論理哲学論考\ntaxon: Book\ndates: 2026-12-18\ncitation-authors: [ウィトゲンシュタイン, 野矢茂樹]\nvenue: 岩波書店\npublication-year: "2003"\nisbn: "9784003368916"\nexternal: https://ndlsearch.ndl.go.jp/books/R1\ncover: "[[9784003368916.jpg]]"\n---\n').root;
+  const looked = [];
+  const host = { resolve: () => ({ status: 'missing', message: '' }), open() {}, register() {}, image: (target, path) => { looked.push([target, path]); return 'app://cover'; } };
+  assert.ok(hasMetadata(tree));
+  const el = renderMetadata(document, tree, host);
+  assert.deepEqual([...el.querySelectorAll('ul:not(.book-fields) > li')].map(li => li.textContent), ['2026年12月18日']);
+  assert.equal(el.querySelector('.book-record > img.book-cover').getAttribute('src'), 'app://cover');
+  assert.deepEqual(looked, [['9784003368916.jpg', 'hybrid/Metadata.md']]);
+  assert.deepEqual([...el.querySelectorAll('.book-fields li')].map(li => [li.querySelector('.book-field').textContent, li.querySelector('.book-value').textContent]),
+    [['著者', 'ウィトゲンシュタイン, 野矢茂樹'], ['出版', '岩波書店'], ['出版年', '2003'], ['ISBN', '9784003368916'], ['書誌', 'NDLサーチ']]);
+  // Any other taxon keeps venue and external on the meta line, and no record.
+  const other = parse('---\ntitle: X\nvenue: 岩波書店\n---\n').root;
+  const plain = renderMetadata(document, other, host);
+  assert.equal(plain.querySelector('.book-record'), null);
+  assert.deepEqual([...plain.querySelectorAll('li')].map(li => li.textContent), ['岩波書店']);
+});

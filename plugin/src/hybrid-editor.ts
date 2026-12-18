@@ -17,6 +17,8 @@ export interface HybridEditorHost {
   open(target:string,path:string): void;
   /** Rendering ownership only; does not alter the canonical numbering plan. */
   nativeEmbed?(target:string,path:string):boolean;
+  /** A vault image's resource URL, for a book note's cover. */
+  image?(target:string,path:string):string|undefined;
   backmatter?(document:HybridDocument,state:EditorState):EditorBackmatter | null;
   renderBackmatter?(el:HTMLElement,document:HybridDocument,snapshot:EditorBackmatter):(()=>void) | void;
 }
@@ -38,7 +40,7 @@ class HeaderPart extends WidgetType {
   eq(other:HeaderPart):boolean{if(this.kind==='metadata'||this.kind==='header')return false; /* resolved relation labels can change without local metadata edits */ return this.kind===other.kind&&this.headerLabel===other.headerLabel&&this.tree.id===other.tree.id&&this.tree.path===other.tree.path&&JSON.stringify(this.tree.meta)===JSON.stringify(other.tree.meta);}
   toDOM():HTMLElement {
     const el=document.createElement(this.kind==='slug'?'span':'div');el.className=`hybrid-header-${this.kind}`;
-    const host={resolve:(target:string,path:string)=>this.host.resolve(target,path),open:(target:string,path:string)=>this.host.open(target,path),register:(cleanup:()=>void)=>this.cleanups.push(cleanup)};
+    const host={resolve:(target:string,path:string)=>this.host.resolve(target,path),open:(target:string,path:string)=>this.host.open(target,path),register:(cleanup:()=>void)=>this.cleanups.push(cleanup),image:(target:string,path:string)=>this.host.image?.(target,path)};
     if(this.kind==='taxon')appendTaxon(el,this.tree,this.headerLabel);
     else if(this.kind==='slug')appendSlug(el,this.tree,host);
     else if(this.kind==='metadata'){const metadata=renderMetadata(document,this.tree,host);if(metadata)el.append(metadata);}

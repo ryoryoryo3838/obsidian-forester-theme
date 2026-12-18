@@ -18,3 +18,6 @@ export const Platform={isMobile:false};
 export const Keymap={isModEvent:()=>false};
 export const debounce=fn=>fn;
 export const MarkdownRenderer={render:async()=>{},renderMarkdown:async()=>{}};
+export class TFolder{constructor(path){this.path=path;this.children=[];}}
+export async function requestUrl(){throw new Error('network is not available in tests');}
+export const normalizePath=path=>String(path).replace(/\\/g,'/').replace(/\/+/g,'/').replace(/^\/|\/$/g,'');

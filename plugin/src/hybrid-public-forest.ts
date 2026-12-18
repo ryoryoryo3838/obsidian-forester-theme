@@ -347,7 +347,7 @@ function unavailable(document: HybridDocument, tree: HybridTree, diagnostics: Hy
   return { kind: 'unavailable', ...(label !== undefined ? { label } : {}) };
 }
 
-const propertyKeys = ['position', 'institution', 'venue', 'source', 'doi', 'orcid', 'external', 'slides', 'video', 'bibtex', 'author'];
+const propertyKeys = ['position', 'institution', 'venue', 'source', 'doi', 'orcid', 'external', 'slides', 'video', 'bibtex', 'author', 'isbn'];
 
 function literalMetadata(value: string, diagnostics: HybridDiagnostic[]): void {
   if (/<!--|%%|\[\[|\u0000/.test(value)) diagnostics.push(error('unsupported-public-metadata', 'メタデータに未対応のローカル構文があります。'));
@@ -407,6 +407,7 @@ function metadata(document: HybridDocument, tree: HybridTree, index: HybridIndex
       if (/\[\[|\]\(/.test(value)) diagnostics.push(error('unsupported-public-metadata', '未対応のメタデータ参照です。'));
       if ((['external', 'slides', 'video'].includes(key) || /^[A-Za-z][\w+.-]*:|^\/\//.test(value)) && !safeExternalUrl(value))
         diagnostics.push(error('unsafe-public-property', '安全な公開プロパティを確認できません。'));
+      if (key === 'isbn' && !/^[0-9X-]{1,17}$/.test(value)) diagnostics.push(error('unsafe-public-property', 'ISBN は数字・X・ハイフンのみです。'));
     }
   }
   return { authors: attribute(authors), dates, contributors: attribute(tree.meta.contributors ?? []), properties };
@@ -470,6 +471,15 @@ export function projectPublicForest(index: HybridIndex, catalog?: PublicImageCat
         if ([...bibliography.citationAuthors, bibliography.publicationYear ?? ''].some(value => /\[\[|\]\(/.test(value)))
           diagnostics.push(error('unsupported-public-metadata', '未対応の文献メタデータ参照です。'));
         const content: PublicForestTree['content'] = [];
+        // A `cover` property (a book note's cover, `cover: "[[x.jpg]]"`) opens the
+        // content as an image: only a caller-vetted JPEG, as a body embed would be.
+        for (const value of node.meta.properties?.cover ?? []) {
+          const target = (/^\[\[([^\]|#\r\n]+)(?:\|[^\]\r\n]*)?\]\]$/.exec(value.trim())?.[1] ?? value).trim();
+          const image = /\.jpe?g$/i.test(target) ? catalogImage(catalog, target, document.path) : undefined;
+          if (!image) { diagnostics.push(error('unvetted-asset', '書影（cover）は公開範囲内の JPEG である必要があります。')); continue; }
+          placed.set(image.sha256, image);
+          content.push({ kind: 'image', sha256: image.sha256, alt: '' });
+        }
         const append = (from: number, to: number) => {
           let cursor = from;
           let source = '';

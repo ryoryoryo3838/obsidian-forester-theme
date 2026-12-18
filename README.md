@@ -119,6 +119,23 @@ publication-year: 2022
 
 `citation-authors`は現時点では表示用文字列を使います。wikilinkから著者名を解決する機能、完全APA/CSL、引用ページ・同年文献の区別は今後の範囲です。
 
+### 読書ノート（taxon: Book）
+
+コマンド **Create book note from ISBN** で ISBN を入れると、openBD と NDL サーチから書誌を取り、設定の Book notes folder（既定 `PUBLIC/books`）にノートを作ります。openBD に書影があり baseline JPEG なら、メタデータを落として `_assets/<ISBN>.jpg` に保存します。
+
+```yaml
+taxon: Book
+dates: 2026-12-18                 # ノートを作った日
+citation-authors: [ウィトゲンシュタイン, 野矢茂樹]
+venue: 岩波書店                    # 出版社
+publication-year: "2003"
+isbn: "9784003368916"
+external: https://ndlsearch.ndl.go.jp/books/...
+cover: "[[9784003368916.jpg]]"    # 書影
+```
+
+本文は読書メモだけで構いません。taxon が Book のノートは見出しと日付の下に、書影と書誌欄（著者・出版・出版年・ISBN・書誌リンク）を並べます。サイトでも同じです。書影が取れなかったときは、自分で用意した JPEG を `_assets` に置いて `cover` に `[[ファイル名.jpg]]` を書きます。公開できる書影は公開範囲内の JPEG だけで、それ以外は公開時に `unvetted-asset` で止まります。
+
 ## 非公開と部分公開
 
 公開は既定でfalse。設定の **Public folders** は表示／解析の対象とは独立です。意図して公開する資料だけを配置してください。

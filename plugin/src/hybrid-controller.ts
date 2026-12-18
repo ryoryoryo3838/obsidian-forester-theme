@@ -254,6 +254,7 @@ export class HybridController {
       renderEmbed: (el, target, flags, path) => this.renderEmbed(el, target, flags, path),
       open: (target, path) => this.open(target, path),
       nativeEmbed: (target, path) => this.nativeAsset(target, path),
+      image: (target, path) => this.imageResource(target, path),
       backmatter: (document, state) => {
         const editor = state.field(editorInfoField, false)?.editor;
         const view = this.plugin.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof MarkdownView && view.editor === editor && view.file?.path === document.path) as MarkdownView | undefined;
@@ -1287,6 +1288,22 @@ export class HybridController {
     }
   }
 
+  /** Every tree ID, file stem and alias in the vault and the reserved IDs: what a new note's ID must avoid. */
+  takenIds(): string[] {
+    const taken = new Set(this.index.ids.keys());
+    for (const doc of this.index.documents.values()) {
+      taken.add(doc.path.split('/').pop()!.replace(/\.md$/i, '').toLowerCase());
+      const aliases = doc.frontmatter.aliases;
+      for (const alias of typeof aliases === 'string' ? [aliases] : Array.isArray(aliases) ? aliases : []) if (typeof alias === 'string') taken.add(alias.toLowerCase());
+    }
+    return [...taken, ...this.configuration().options.reservedIds];
+  }
+
+  private imageResource(target: string, path: string): string | undefined {
+    const file = this.plugin.app.metadataCache.getFirstLinkpathDest?.(target, path) ?? this.plugin.app.vault.getAbstractFileByPath(target);
+    return file instanceof TFile && /^(jpe?g|png|webp|gif|avif)$/i.test(file.extension) ? this.plugin.app.vault.getResourcePath(file) : undefined;
+  }
+
   private nativeAsset(target: string, path: string): boolean {
     const linkpath = target.split('#')[0];
     // The tree index contains Markdown only. Let Obsidian resolve basename and
@@ -1389,7 +1406,8 @@ export class HybridController {
   }
 
   private headerHost(owner: Component, index = this.index): HeaderHost {
-    return { resolve: (target, path) => resolveHybrid(index, target, path), open: (target, path) => this.open(target, path, index), register: cleanup => owner.register(cleanup) };
+    return { resolve: (target, path) => resolveHybrid(index, target, path), open: (target, path) => this.open(target, path, index), register: cleanup => owner.register(cleanup),
+      image: (target, path) => this.imageResource(target, path) };
   }
 
   private headerHeadings(el: HTMLElement): HTMLElement[] {

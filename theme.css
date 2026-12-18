@@ -567,6 +567,21 @@
 	margin: 0;
 	padding: 0;
 }
+/* A book note's record (the plugin draws it under the meta line): the site's
+   tokens for the rules and the field names, as miya.css sets them. */
+.hybrid-metadata ul.book-fields {
+	display: block;
+}
+.hybrid-metadata .book-cover,
+.hybrid-metadata .book-fields li {
+	border-color: var(--forester-line);
+}
+.hybrid-metadata .book-fields li:last-child {
+	border-bottom-color: var(--forester-line);
+}
+.hybrid-metadata .book-field {
+	color: var(--forester-ink-muted);
+}
 .markdown-rendered .hybrid-embed,
 .markdown-source-view.mod-cm6 .hybrid-embed {
 	border: none;

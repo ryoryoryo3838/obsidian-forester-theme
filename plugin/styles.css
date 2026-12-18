@@ -605,3 +605,19 @@ body.forester-hide-slugs a.slug {
 	display: block;
 	color: var(--forester-ink-muted, var(--text-muted));
 }
+/* A book note (taxon Book) opens with its record under the meta line, as on the site:
+   the cover in a 1px frame beside the fields, one per row between rules. */
+.hybrid-metadata:has(.book-record) { container-type: inline-size; }
+.hybrid-metadata .book-record { display: grid; grid-template-columns: 8rem minmax(0, 1fr); align-items: start; gap: 24px; margin: 16px 0 24px; font-size: var(--font-text-size); }
+.hybrid-metadata .book-record:not(:has(.book-cover)) { grid-template-columns: minmax(0, 1fr); }
+.hybrid-metadata .book-cover { display: block; width: 100%; height: auto; border: 1px solid var(--background-modifier-border); }
+.hybrid-metadata ul.book-fields { display: block; list-style: none; margin: 0; padding: 0; }
+.hybrid-metadata .book-fields li { display: grid; grid-template-columns: 4.5em minmax(0, 1fr); align-items: baseline; gap: 16px; padding: 8px 0; border-top: 1px solid var(--background-modifier-border); overflow-wrap: anywhere; color: var(--text-normal); }
+.hybrid-metadata .book-fields li + li::before { content: none; }
+.hybrid-metadata .book-fields li:last-child { border-bottom: 1px solid var(--background-modifier-border); }
+.hybrid-metadata .book-field { color: var(--text-muted); white-space: nowrap; }
+.hybrid-metadata .book-value { font-variant-numeric: tabular-nums; }
+@container (max-width: 30rem) {
+  .hybrid-metadata .book-record { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 16px; }
+  .hybrid-metadata .book-fields li { grid-template-columns: 3.5em minmax(0, 1fr); gap: 8px; }
+}

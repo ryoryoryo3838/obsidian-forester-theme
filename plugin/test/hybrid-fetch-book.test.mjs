@@ -91,7 +91,7 @@ test('search mode prints deduplicated candidates and writes nothing', async () =
   assert.equal((await run(['--creator', '田中芳樹'], ndl([]))).error.code, 'usage');
 });
 
-test('ISBN mode prefers openBD, fills gaps from NDL, sanitizes and embeds the cover', () => vaultFixture(async vault => {
+test('ISBN mode prefers openBD, fills gaps from NDL, sanitizes and keeps the cover as a property', () => vaultFixture(async vault => {
   await writeFile(join(vault, 'a.md'), '---\nforester-id: AAAAAA\n---\n');
   await writeFile(join(vault, 'b.md'), '---\nid: "bbbbbb"\n---\n');
   const seq = [0xAAAAAA, 0xBBBBBB, 0xCCCCCC].map(n => (n - 0x111111) / (0xFFFFFF - 0x111111 + 1));
@@ -102,7 +102,8 @@ test('ISBN mode prefers openBD, fills gaps from NDL, sanitizes and embeds the co
   assert.deepEqual(r.lines, [{ status: 'ok', path: 'PUBLIC/books/喜嶋先生の静かな世界.md', id: 'CCCCCC', cover: true, sources: ['openbd', 'ndl'] }]);
   assert.equal(r.calls.length, 3);
   const note = await readFile(join(vault, 'PUBLIC/books/喜嶋先生の静かな世界.md'), 'utf8');
-  assert.equal(note, '---\nforester-id: CCCCCC\ntitle: "喜嶋先生の静かな世界"\ntaxon: Book\ncitation-authors:\n  - "森博嗣"\npublication-year: "2013"\nexternal: "https://ndlsearch.ndl.go.jp/books/R100000002-I000012345678"\nisbn: "9784062776813"\n---\n![[9784062776813.jpg]]\n\n');
+  // The day the note is made, then the record; the cover is a property, the body is left for the notes.
+  assert.equal(note.replace(/^dates: \d{4}-\d{2}-\d{2}$/m, 'dates: DAY'), '---\nforester-id: CCCCCC\ntitle: "喜嶋先生の静かな世界"\ntaxon: Book\ndates: DAY\ncitation-authors:\n  - "森博嗣"\nvenue: "講談社"\npublication-year: "2013"\nisbn: "9784062776813"\nexternal: "https://ndlsearch.ndl.go.jp/books/R100000002-I000012345678"\ncover: "[[9784062776813.jpg]]"\n---\n\n');
   assert.ok(!/^#/m.test(note.split('---\n')[2]));
   const image = await readFile(join(vault, 'PUBLIC/books/_assets/9784062776813.jpg'));
   assert.ok(!image.includes('CANARY'));
@@ -116,8 +117,8 @@ test('NDL-only record works; progressive cover is skipped and reported', () => v
   assert.equal(r.error, undefined, r.error?.message);
   assert.equal(r.lines[0].cover, false); assert.equal(r.lines[0].coverSkipped, 'unsupported-or-unavailable');
   const note = await readFile(join(vault, 'Books/喜嶋先生の静かな世界.md'), 'utf8');
-  assert.match(note, /citation-authors:\n {2}- "森博嗣"\npublication-year: "2013"\n/);
-  assert.ok(!note.includes('![['));
+  assert.match(note, /citation-authors:\n {2}- "森博嗣"\nvenue: "講談社"\npublication-year: "2013"\n/);
+  assert.ok(!note.includes('[['));
   assert.ok(!existsSync(join(vault, 'Books/_assets')));
 }));
 

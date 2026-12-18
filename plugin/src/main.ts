@@ -26,6 +26,7 @@ import {
 	type TargetRange,
 } from "./forest";
 import { buildHeader, buildSlug, buildTaxonSpan, buildMetadata } from "./render";
+import { BookModal } from "./book-command";
 import { taxonWithNumber } from "./forest";
 import {
 	anchorNamedSubtrees,
@@ -120,6 +121,13 @@ export default class ForesterPlugin extends Plugin {
 		});
 
 		this.applySaveHook();
+
+		// A book note from an ISBN: openBD and NDL Search, the cover saved in the vault.
+		this.addCommand({
+			id: "create-book-note",
+			name: "Create book note from ISBN",
+			callback: () => new BookModal(this.app, () => this.settings.bookFolder?.trim() || "PUBLIC/books", () => this.hybridController?.takenIds() ?? []).open(),
+		});
 
 		// "> [!career]": the period of each item in a column, as on the site.
 		this.registerMarkdownPostProcessor((el) => markCareer(el));
