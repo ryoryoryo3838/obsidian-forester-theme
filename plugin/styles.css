@@ -439,3 +439,54 @@ body.forester-hide-slugs a.slug {
 .hybrid-embed-toggle:focus-visible {
   color: var(--text-normal);
 }
+
+/* ```bibtex (src/bibtex.ts): a fold closed by default, like a collapsed
+   embed. The summary names the entry in the code font and, while closed,
+   ends with the same muted " …"; the copy button sits at its end. Opened,
+   the entry is set as a code block, with the type and key in the taxon
+   colour and field names muted. */
+.forester-bibtex { margin: .2em 0 .4em; }
+.forester-bibtex > summary {
+	display: flex;
+	align-items: baseline;
+	gap: .6em;
+	list-style: none;
+	cursor: pointer;
+	font-family: var(--font-monospace);
+	font-size: .85em;
+	color: var(--text-muted);
+	line-height: 1.6;
+}
+.forester-bibtex > summary::marker { content: ""; }
+.forester-bibtex > summary::-webkit-details-marker { display: none; }
+.forester-bibtex > summary:focus-visible { outline: 2px solid var(--interactive-accent, currentColor); outline-offset: 2px; }
+.forester-bibtex-label { font-weight: normal; }
+.forester-bibtex-name { min-width: 0; overflow-wrap: anywhere; color: var(--text-normal); }
+.forester-bibtex-name .forester-bibtex-key::before { content: "{"; color: var(--text-faint, var(--text-muted)); }
+.forester-bibtex-name .forester-bibtex-key::after { content: "}"; color: var(--text-faint, var(--text-muted)); }
+.forester-bibtex:not([open]) > summary > .forester-bibtex-name::after { content: " …"; color: var(--text-muted); font-weight: 400; }
+.forester-bibtex-copy {
+	margin-inline-start: auto;
+	padding: 0 .6em;
+	height: auto;
+	font: inherit;
+	font-size: .9em;
+	color: var(--text-muted);
+	background: none;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-s, 4px);
+	box-shadow: none;
+	cursor: pointer;
+	opacity: 0;
+}
+.forester-bibtex > summary:hover .forester-bibtex-copy,
+.forester-bibtex[open] .forester-bibtex-copy,
+.forester-bibtex-copy:focus-visible { opacity: 1; }
+.forester-bibtex-copy:hover { color: var(--text-normal); }
+.forester-bibtex > pre { margin: .3em 0 0; font-size: .85em; }
+.forester-bibtex .forester-bibtex-type,
+.forester-bibtex .forester-bibtex-key { color: var(--forester-ink-taxon, var(--text-accent)); font-weight: bold; }
+.forester-bibtex code .forester-bibtex-field { color: var(--text-muted); }
+.forester-bibtex code .forester-bibtex-punct { color: var(--text-faint, var(--text-muted)); }
+.forester-bibtex code .forester-bibtex-value { color: var(--text-normal); }
+@media (hover: none) { .forester-bibtex-copy { opacity: 1; } }

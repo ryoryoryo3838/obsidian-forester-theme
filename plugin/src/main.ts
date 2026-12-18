@@ -42,6 +42,7 @@ import { DEFAULT_SETTINGS, ForesterSettingTab, type ForesterSettings } from "./s
 import { HybridController } from './hybrid-controller';
 import { hybridOptions } from './hybrid-config';
 import { markCareer } from "./career";
+import { renderBibtex } from "./bibtex";
 
 /** Marks elements we have already rewritten so passes stay idempotent. */
 const DONE = "data-forester";
@@ -121,6 +122,10 @@ export default class ForesterPlugin extends Plugin {
 
 		// "> [!career]": the period of each item in a column, as on the site.
 		this.registerMarkdownPostProcessor((el) => markCareer(el));
+		// ```bibtex: a closed fold naming the entry, with a copy button (Obsidian only).
+		this.registerMarkdownCodeBlockProcessor("bibtex", (source, el) =>
+			renderBibtex(source, el, (text) => navigator.clipboard.writeText(text)),
+		);
 
 		this.addSettingTab(new ForesterSettingTab(this.app, this));
 		// No document-wide legacy observer or scan is started.
