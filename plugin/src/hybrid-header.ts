@@ -5,6 +5,8 @@ export interface HeaderHost {
   register(cleanup:()=>void):void;
   /** A vault image's resource URL, for a book note's cover. */
   image?(target:string,path:string):string|undefined;
+  /** Every book note (taxon Book) of the vault, for a bookshelf (taxon Books). */
+  books?():HybridTree[];
 }
 /** Meta-line date labels, without treating note authors as citation authors. */
 function dateLabel(value:string):string {
@@ -74,8 +76,55 @@ function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElem
     record.append(list);}
   return record;
 }
+const isBookshelf=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='books';
+const SHELF_VIEW='forester-bookshelf-view';
+const coverTarget=(tree:HybridTree)=>{const value=tree.meta.properties?.cover?.[0]?.trim();return value?(/^\[\[([^\]|#\r\n]+)/.exec(value)?.[1]??value).trim():undefined;};
+/** The spine's height and width steps, from the note, so a book keeps its own. */
+function spineSteps(key:string):[number,number]{let h=2166136261;for(const c of key){h^=c.codePointAt(0)!;h=Math.imul(h,16777619)>>>0;}return [h%5,(h>>>8)%4];}
+/**
+ * A bookshelf (taxon Books) lists every book note under its heading, as on
+ * the site: the most recently made first, as covers standing on a shelf or as
+ * spines, switched with [ 表紙 / 背表紙 ] (the choice is kept). A book with no
+ * cover stands as its spine in the covers view too.
+ */
+function renderBookshelf(dom:Document,host:HeaderHost):HTMLElement|null {
+  const books=[...(host.books?.()??[])].sort((a,b)=>a.meta.title.localeCompare(b.meta.title))
+    .sort((a,b)=>{const da=[...a.meta.dates].sort().pop()??'',db=[...b.meta.dates].sort().pop()??'';return da<db?1:da>db?-1:0;});
+  if(!books.length)return null;
+  const shelf=dom.createElement('div');shelf.className='bookshelf is-switchable';
+  const views=dom.createElement('div');views.className='bookshelf-views';views.setAttribute('role','group');views.setAttribute('aria-label','表示');
+  const buttons:HTMLButtonElement[]=[];
+  const show=(view:string)=>{shelf.dataset.view=view;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.view===view));};
+  views.append(dom.createTextNode('[ '));
+  for(const [view,label] of [['covers','表紙'],['spines','背表紙']] as const){
+    if(buttons.length)views.append(dom.createTextNode(' / '));
+    const b=dom.createElement('button');b.type='button';b.dataset.view=view;b.textContent=label;buttons.push(b);views.append(b);
+    const click=(event:Event)=>{event.preventDefault();event.stopPropagation();show(view);try{dom.defaultView?.localStorage.setItem(SHELF_VIEW,view);}catch{/* not kept */}};
+    b.addEventListener('click',click);host.register(()=>b.removeEventListener('click',click));
+  }
+  views.append(dom.createTextNode(' ]'));
+  const list=dom.createElement('ul');list.className='bookshelf-books';
+  for(const book of books){
+    const target=coverTarget(book),src=target?host.image?.(target,book.path):undefined,[h,w]=spineSteps(book.id??book.path);
+    const li=dom.createElement('li');li.className='shelf-book'+(src?' has-cover':'');li.style.setProperty('--spine-h',String(h));li.style.setProperty('--spine-w',String(w));
+    const a=dom.createElement('a');a.className='shelf-link';a.href='#';
+    const stand=dom.createElement('span');stand.className='shelf-stand';
+    if(src){const img=dom.createElement('img');img.className='shelf-cover';img.src=src;img.alt='';stand.append(img);}
+    const authors=book.meta.citationAuthors.join(', ');
+    const span=(cls:string,text:string)=>{const e=dom.createElement('span');e.className=cls;e.textContent=text;return e;};
+    const spine=span('shelf-spine','');spine.append(span('shelf-spine-title',book.meta.title),span('shelf-spine-author',authors));stand.append(spine);
+    const caption=span('shelf-caption','');caption.append(span('shelf-title',book.meta.title),span('shelf-author',authors));
+    a.append(stand,caption);
+    const click=(event:Event)=>{event.preventDefault();event.stopPropagation();host.open(book.path,book.path);};
+    a.addEventListener('click',click);host.register(()=>a.removeEventListener('click',click));
+    li.append(a);list.append(li);
+  }
+  let saved:string|null=null;try{saved=dom.defaultView?.localStorage.getItem(SHELF_VIEW)??null;}catch{/* not kept */}
+  show(saved==='spines'?'spines':'covers');
+  shelf.append(views,list);return shelf;
+}
 export function hasMetadata(tree:HybridTree):boolean {
-  if(isBook(tree))return true;
+  if(isBook(tree)||isBookshelf(tree))return true;
   return tree.meta.dates.length>0||tree.meta.authors.length>0||!!tree.meta.contributors?.length||META_LINE.some(key=>tree.meta.properties?.[key]?.length);
 }
 export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
@@ -96,6 +145,7 @@ export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTM
   }
   if(!list.childElementCount)list.remove();
   const record=book?renderBookRecord(dom,tree,host):null;if(record)el.append(record);
+  const shelf=isBookshelf(tree)?renderBookshelf(dom,host):null;if(shelf)el.append(shelf);
   return el.childElementCount?el:null;
 }
 /** `placed`: an embed that sits in a note's outline is headed like that note's sections (h2, number inline), whatever its own level. */

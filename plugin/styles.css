@@ -621,3 +621,44 @@ body.forester-hide-slugs a.slug {
   .hybrid-metadata .book-record { grid-template-columns: 5.5rem minmax(0, 1fr); gap: 16px; }
   .hybrid-metadata .book-fields li { grid-template-columns: 3.5em minmax(0, 1fr); gap: 8px; }
 }
+/* A bookshelf (taxon Books) lists every book note under the meta line, as on the site:
+   covers standing on a shelf (a 1px rule) with the title and authors under it, or
+   spines with the title set vertically; [ 表紙 / 背表紙 ] switches the two. */
+.hybrid-metadata .bookshelf { --shelf-line: var(--forester-line, var(--background-modifier-border)); --shelf-muted: var(--forester-ink-muted, var(--text-muted)); --shelf-hover: var(--forester-hover, var(--background-modifier-hover)); margin: 16px 0 24px; font-size: 16px; }
+.hybrid-metadata .bookshelf-views { margin-bottom: 12px; color: var(--shelf-muted); font-weight: 200; }
+.hybrid-metadata .bookshelf-views button { font: inherit; height: auto; padding: 2px 4px; border: 0; border-radius: 5px; background: none; box-shadow: none; color: inherit; cursor: pointer; }
+.hybrid-metadata .bookshelf-views button:hover { color: var(--text-normal); background: var(--forester-green-soft, var(--background-modifier-hover)); }
+.hybrid-metadata .bookshelf-views button[aria-pressed="true"] { color: var(--text-normal); text-decoration: underline; text-underline-offset: .2em; }
+.hybrid-metadata .bookshelf ul.bookshelf-books { list-style: none; margin: 0; padding: 0; }
+.hybrid-metadata .bookshelf li.shelf-book { display: block; }
+.hybrid-metadata .bookshelf li.shelf-book::before { content: none; }
+.hybrid-metadata .shelf-link { display: block; color: var(--text-normal); text-decoration: none; }
+.hybrid-metadata .shelf-spine { display: flex; justify-content: space-between; gap: 12px; box-sizing: border-box; padding: 12px 0; writing-mode: vertical-rl; white-space: nowrap; overflow: hidden; border: 1px solid var(--forester-line-strong, var(--text-faint)); border-bottom: 0; background: var(--background-primary); }
+.hybrid-metadata .shelf-spine-title { flex: 0 1 auto; min-width: 0; min-height: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.hybrid-metadata .shelf-spine-author { flex: none; max-height: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--shelf-muted); font-size: 14px; }
+.hybrid-metadata .bookshelf li.shelf-book { min-width: 0; }
+.hybrid-metadata .shelf-link:hover .shelf-spine { background: var(--shelf-hover); }
+.hybrid-metadata .bookshelf[data-view="covers"] .bookshelf-books { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(8.5rem, 100%), 1fr)); row-gap: 24px; }
+.hybrid-metadata .bookshelf[data-view="covers"] .shelf-link { height: 100%; border-radius: 5px; }
+.hybrid-metadata .bookshelf[data-view="covers"] .shelf-link:hover { background: var(--shelf-hover); }
+.hybrid-metadata .bookshelf[data-view="covers"] .shelf-stand { display: flex; align-items: flex-end; justify-content: center; height: 11rem; padding: 0 12px; border-bottom: 1px solid var(--shelf-muted); }
+.hybrid-metadata .shelf-cover { display: block; width: auto; height: auto; max-width: 100%; max-height: 100%; min-height: 0; border: 1px solid var(--shelf-line); }
+.hybrid-metadata .bookshelf[data-view="covers"] .has-cover .shelf-spine { display: none; }
+.hybrid-metadata .bookshelf[data-view="covers"] .shelf-spine { height: 9.5rem; width: 2.4rem; font-size: 14px; }
+.hybrid-metadata .bookshelf[data-view="covers"] .shelf-spine-author { display: none; }
+.hybrid-metadata .shelf-caption { display: block; padding: 8px 12px; }
+.hybrid-metadata .shelf-title { display: block; font-weight: 700; font-size: 14px; line-height: 20px; }
+.hybrid-metadata .shelf-author { display: block; color: var(--shelf-muted); font-size: 14px; line-height: 22px; }
+.hybrid-metadata .bookshelf[data-view="spines"] .bookshelf-books { display: flex; flex-wrap: wrap; align-items: flex-end; row-gap: 24px; }
+.hybrid-metadata .bookshelf[data-view="spines"] li.shelf-book { padding: 0 1px; border-bottom: 1px solid var(--shelf-muted); }
+.hybrid-metadata .bookshelf[data-view="spines"] .shelf-cover,
+.hybrid-metadata .bookshelf[data-view="spines"] .shelf-caption { display: none; }
+.hybrid-metadata .bookshelf[data-view="spines"] .shelf-spine { height: calc(16rem + var(--spine-h, 0) * .5rem); width: calc(2.5rem + var(--spine-w, 0) * .15rem); font-size: 15px; }
+.hybrid-metadata:has(.bookshelf) { container-type: inline-size; }
+@container (max-width: 30rem) {
+  .hybrid-metadata .bookshelf[data-view="covers"] .bookshelf-books { grid-template-columns: repeat(auto-fill, minmax(min(6.5rem, 100%), 1fr)); }
+  .hybrid-metadata .bookshelf[data-view="covers"] .shelf-stand { height: 8.5rem; padding: 0 8px; }
+  .hybrid-metadata .bookshelf[data-view="covers"] .shelf-spine { height: 7.5rem; width: 2rem; }
+  .hybrid-metadata .shelf-caption { padding-inline: 8px; }
+  .hybrid-metadata .bookshelf[data-view="spines"] .shelf-spine { height: calc(14rem + var(--spine-h, 0) * .4rem); width: calc(2.2rem + var(--spine-w, 0) * .15rem); font-size: 14px; }
+}

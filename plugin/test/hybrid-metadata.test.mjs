@@ -297,3 +297,35 @@ test('a book note shows its record under the meta line: cover beside one field p
   assert.equal(plain.querySelector('.book-record'), null);
   assert.deepEqual([...plain.querySelectorAll('li')].map(li => li.textContent), ['岩波書店']);
 });
+
+test('a bookshelf (taxon Books) lists every book note, newest first, as covers or spines with a switch', async () => {
+  const { parseHTML } = await import('linkedom');
+  const { document } = parseHTML('<html><body></body></html>');
+  const { outputFiles: [header] } = await build({
+    entryPoints: [fileURLToPath(new URL('../src/hybrid-header.ts', import.meta.url))],
+    bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'warning',
+  });
+  const { renderMetadata, hasMetadata } = await import(`data:text/javascript;base64,${Buffer.from(header.text).toString('base64')}`);
+  const shelf = core.parseHybrid('hybrid/Books.md', '---\ntitle: 本棚\ntaxon: Books\n---\n', options).root;
+  const older = core.parseHybrid('hybrid/A.md', '---\ntitle: 古い本\ntaxon: Book\ndates: 2026-12-01\ncitation-authors: [甲]\ncover: "[[a.jpg]]"\n---\n', options).root;
+  const newer = core.parseHybrid('hybrid/B.md', '---\ntitle: 新しい本\ntaxon: Book\ndates: 2026-12-18\ncitation-authors: [乙, 丙]\n---\n', options).root;
+  const opened = [];
+  const host = { resolve: () => ({ status: 'missing', message: '' }), open: (target) => opened.push(target), register() {},
+    image: target => target === 'a.jpg' ? 'app://a' : undefined, books: () => [older, newer] };
+  assert.ok(hasMetadata(shelf));
+  const el = renderMetadata(document, shelf, host);
+  const books = [...el.querySelectorAll('.bookshelf-books > li')];
+  assert.deepEqual(books.map(li => li.querySelector('.shelf-title').textContent), ['新しい本', '古い本']);
+  assert.deepEqual(books.map(li => li.querySelector('.shelf-author').textContent), ['乙, 丙', '甲']);
+  assert.equal(books[0].querySelector('img'), null);
+  assert.ok(books[1].classList.contains('has-cover'));
+  assert.equal(books[1].querySelector('img.shelf-cover').getAttribute('src'), 'app://a');
+  const shelfEl = el.querySelector('.bookshelf');
+  assert.equal(shelfEl.dataset.view, 'covers');
+  el.querySelector('button[data-view="spines"]').dispatchEvent(new document.defaultView.Event('click'));
+  assert.equal(shelfEl.dataset.view, 'spines');
+  books[1].querySelector('a').dispatchEvent(new document.defaultView.Event('click'));
+  assert.deepEqual(opened, ['hybrid/A.md']);
+  // No book notes: no shelf.
+  assert.equal(renderMetadata(document, shelf, { ...host, books: () => [] })?.querySelector('.bookshelf') ?? null, null);
+});

@@ -114,6 +114,7 @@
 	--forester-orange: #f1a74f;
 	--forester-hover: #f2f6f4;
 	--forester-line: #dddddd;
+	--forester-line-strong: #8a8a8a;
 	--link-color: var(--forester-ink);
 	--link-color-hover: var(--forester-ink);
 	--link-external-color: var(--forester-ink);
@@ -141,6 +142,7 @@
 	--forester-orange: #f5ad5a;
 	--forester-hover: #1a1f1b;
 	--forester-line: #2e332e;
+	--forester-line-strong: #6e746c;
 	--link-color: var(--forester-ink);
 	--link-color-hover: var(--forester-ink);
 	--link-external-color: var(--forester-ink);

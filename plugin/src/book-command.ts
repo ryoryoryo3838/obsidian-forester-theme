@@ -1,5 +1,5 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
-import { Failure, USER_AGENT, amazonUrl, bookNote, coverSources, fileTitle, fillBookFrontmatter, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
+import { Failure, USER_AGENT, amazonUrl, bookNote, coverSources, englishFileName, fileTitle, fillBookFrontmatter, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
 
@@ -16,7 +16,8 @@ const MESSAGES: Record<string, string> = {
   'openbd-unavailable': 'openBD に接続できません。',
   'ndl-unavailable': 'NDL サーチに接続できません。',
   'unsafe-title': '書名からファイル名を作れません。',
-  'exists': '同じ書名のノートか書影が既にあります。',
+  'no-file-name': 'ファイル名（英語）を入れてください。',
+  'exists': '同じファイル名のノートか書影が既にあります。',
   'unsafe-folder': '保存先フォルダを作れません。',
 };
 
@@ -34,13 +35,14 @@ async function folder(app: App, path: string): Promise<void> {
  * has no cover property; put a JPEG you saved yourself in _assets and set
  * `cover: "[[that.jpg]]"`.
  */
-export async function createBookNote(app: App, input: string, root: string, taken: string[]): Promise<{ file: TFile; cover: boolean }> {
+export async function createBookNote(app: App, input: string, root: string, taken: string[], fileName: string): Promise<{ file: TFile; cover: boolean }> {
   const isbn = normalizeIsbn(input);
   if (!isbn) throw new Failure('invalid-isbn');
+  // The file is named in English, spaces as hyphens (sing-yesterday-for-me.md).
+  const name = englishFileName(fileName);
+  if (!name) throw new Failure('no-file-name');
   const book = await lookupBook({ fetch: obsidianFetch }, isbn);
   if (!book?.title) throw new Failure('not-found');
-  const name = fileTitle(book.title);
-  if (!name) throw new Failure('unsafe-title');
   const dir = normalizePath(root), notePath = normalizePath(`${dir}/${name}.md`);
   if (app.vault.getAbstractFileByPath(notePath)) throw new Failure('exists');
   const cover = await saveCover(app, book, dir);
@@ -213,6 +215,7 @@ export function fillActiveBookNote(app: App): void {
 
 export class BookModal extends Modal {
   private isbn = '';
+  private fileName = '';
   constructor(app: App, private root: () => string, private taken: () => string[]) { super(app); }
   onOpen(): void {
     this.titleEl.setText('ISBN から読書ノートを作成');
@@ -222,11 +225,20 @@ export class BookModal extends Modal {
       text.inputEl.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
       window.setTimeout(() => text.inputEl.focus());
     });
+    const name = new Setting(this.contentEl).setName('ファイル名（英語）').setDesc('英語の書名など。スペースはハイフンになります。');
+    name.addText(text => {
+      text.setPlaceholder('Sing, Yesterday for Me').onChange(value => {
+        this.fileName = value;
+        const file = englishFileName(value);
+        name.setDesc(file ? `${file}.md` : '英語の書名など。スペースはハイフンになります。');
+      });
+      text.inputEl.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
+    });
     new Setting(this.contentEl).addButton(button => button.setButtonText('作成').setCta().onClick(submit));
   }
   private async create(): Promise<void> {
     try {
-      const { file, cover } = await createBookNote(this.app, this.isbn, this.root(), this.taken());
+      const { file, cover } = await createBookNote(this.app, this.isbn, this.root(), this.taken(), this.fileName);
       this.close();
       await this.app.workspace.getLeaf(false).openFile(file);
       new Notice(cover ? '読書ノートを作りました。' : '読書ノートを作りました。書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。', cover ? 4000 : 10000);

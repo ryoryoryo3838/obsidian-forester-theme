@@ -255,6 +255,7 @@ export class HybridController {
       open: (target, path) => this.open(target, path),
       nativeEmbed: (target, path) => this.nativeAsset(target, path),
       image: (target, path) => this.imageResource(target, path),
+      books: () => this.bookTrees(this.fieldIndex),
       backmatter: (document, state) => {
         const editor = state.field(editorInfoField, false)?.editor;
         const view = this.plugin.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof MarkdownView && view.editor === editor && view.file?.path === document.path) as MarkdownView | undefined;
@@ -1407,7 +1408,12 @@ export class HybridController {
 
   private headerHost(owner: Component, index = this.index): HeaderHost {
     return { resolve: (target, path) => resolveHybrid(index, target, path), open: (target, path) => this.open(target, path, index), register: cleanup => owner.register(cleanup),
-      image: (target, path) => this.imageResource(target, path) };
+      image: (target, path) => this.imageResource(target, path), books: () => this.bookTrees(index) };
+  }
+
+  /** Every note of taxon Book, for a bookshelf (taxon Books). */
+  private bookTrees(index: HybridIndex): HybridTree[] {
+    return [...index.documents.values()].filter(doc => doc.enabled && doc.root.meta.taxon?.trim().toLowerCase() === 'book').map(doc => doc.root);
   }
 
   private headerHeadings(el: HTMLElement): HTMLElement[] {
