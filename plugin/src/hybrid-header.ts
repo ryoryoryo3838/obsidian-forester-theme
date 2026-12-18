@@ -1,4 +1,5 @@
 import type { HybridResolution, HybridTree } from './hybrid-types';
+import { citationAuthorName } from './citation-author';
 export interface HeaderHost {
   resolve(target:string,path:string):HybridResolution;
   open(target:string,path:string):void;
@@ -66,10 +67,16 @@ function treeLink(dom:Document,tree:HybridTree,text:string,host:HeaderHost,cls='
   const click=(event:Event)=>{event.preventDefault();event.stopPropagation();host.open(treeTarget(tree),tree.path);};
   a.addEventListener('click',click);host.register(()=>a.removeEventListener('click',click));return a;
 }
-/** The authors, each a link to their page (taxon Person) when they have one. */
-function authorLinks(dom:Document,names:string[],host:HeaderHost):HTMLElement{
+/** An author's page: the note a `[[link]]` names, else the Person page of that name. */
+function authorPage(host:HeaderHost,value:string,path:string):HybridTree|undefined{
+  const link=/^\s*\[\[([^\]\r\n]+)\]\]\s*$/.exec(value);
+  if(link){const resolved=host.resolve(link[1].split('|')[0],path);if(resolved.status==='resolved')return resolved.tree;}
+  return personPage(host,citationAuthorName(value));
+}
+/** The authors, each a link to their page (taxon Person, or the note `[[name]]` links) when they have one. */
+function authorLinks(dom:Document,names:string[],host:HeaderHost,path:string):HTMLElement{
   const span=dom.createElement('span');
-  names.forEach((name,i)=>{if(i)span.append(dom.createTextNode(', '));const page=personPage(host,name);span.append(page?treeLink(dom,page,name,host):dom.createTextNode(name));});
+  names.forEach((value,i)=>{if(i)span.append(dom.createTextNode(', '));const name=citationAuthorName(value),page=authorPage(host,value,path);span.append(page?treeLink(dom,page,name,host):dom.createTextNode(name));});
   return span;
 }
 /**
@@ -79,7 +86,8 @@ function authorLinks(dom:Document,names:string[],host:HeaderHost):HTMLElement{
  */
 function renderWorks(dom:Document,person:HybridTree,host:HeaderHost):HTMLElement|null{
   const keys=new Set([nameKey(person.meta.title),nameKey(fileName(person.path))]);
-  const works=(host.trees?.()??[]).filter(t=>t!==person&&t.meta.citationAuthors.some(a=>keys.has(nameKey(a))))
+  const names=(t:HybridTree,a:string)=>keys.has(nameKey(citationAuthorName(a)))||authorPage(host,a,t.path)===person;
+  const works=(host.trees?.()??[]).filter(t=>t!==person&&t.meta.citationAuthors.some(a=>names(t,a)))
     .sort((a,b)=>a.meta.title.localeCompare(b.meta.title)).sort((a,b)=>(b.meta.publicationYear??'').localeCompare(a.meta.publicationYear??''));
   if(!works.length)return null;
   const el=dom.createElement('div');el.className='person-works';
@@ -102,7 +110,7 @@ function renderWorks(dom:Document,person:HybridTree,host:HeaderHost):HTMLElement
  */
 function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
   const p=tree.meta.properties??{},rows:[string,string|HTMLElement][]=[];
-  if(tree.meta.citationAuthors.length)rows.push(['著者',authorLinks(dom,tree.meta.citationAuthors,host)]);
+  if(tree.meta.citationAuthors.length)rows.push(['著者',authorLinks(dom,tree.meta.citationAuthors,host,tree.path)]);
   if(p.venue?.length)rows.push(['出版',p.venue.join(', ')]);
   if(tree.meta.publicationYear)rows.push(['出版年',tree.meta.publicationYear]);
   if(p.isbn?.length)rows.push(['ISBN',p.isbn[0]]);
@@ -155,7 +163,7 @@ function renderBookshelf(dom:Document,host:HeaderHost):HTMLElement|null {
     const a=dom.createElement('a');a.className='shelf-link';a.href='#';
     const stand=dom.createElement('span');stand.className='shelf-stand';
     if(src){const img=dom.createElement('img');img.className='shelf-cover';img.src=src;img.alt='';stand.append(img);}
-    const authors=book.meta.citationAuthors.join(', ');
+    const authors=book.meta.citationAuthors.map(citationAuthorName).join(', ');
     const span=(cls:string,text:string)=>{const e=dom.createElement('span');e.className=cls;e.textContent=text;return e;};
     const spine=span('shelf-spine','');spine.append(span('shelf-spine-title',book.meta.title),span('shelf-spine-author',authors));stand.append(spine);
     const caption=span('shelf-caption','');caption.append(span('shelf-title',book.meta.title),span('shelf-author',authors));

@@ -353,3 +353,25 @@ test('a book links its authors to their pages (taxon Person), and a person lists
   const page = renderMetadata(document, person, host);
   assert.deepEqual([...page.querySelectorAll('.person-works-list li')].map(li => li.textContent), ['2020論文', '2013喜嶋先生の静かな世界 · 講談社']);
 });
+
+test('a citation author written as [[link]] is published as the name and links to the note it names', async () => {
+  const { parseHTML } = await import('linkedom');
+  const { document } = parseHTML('<html><body></body></html>');
+  const build1 = async (file) => { const { outputFiles: [out] } = await build({ entryPoints: [fileURLToPath(new URL(file, import.meta.url))], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'warning' });
+    return import(`data:text/javascript;base64,${Buffer.from(out.text).toString('base64')}`); };
+  const { citationAuthorName } = await build1('../src/citation-author.ts');
+  assert.equal(citationAuthorName('[[森博嗣]]'), '森博嗣');
+  assert.equal(citationAuthorName('[[PUBLIC/people/森博嗣.md|森 博嗣]]'), '森 博嗣');
+  assert.equal(citationAuthorName('[[people/森博嗣#^x]]'), '森博嗣');
+  assert.equal(citationAuthorName('森博嗣'), '森博嗣');
+  const { renderMetadata } = await build1('../src/hybrid-header.ts');
+  const person = core.parseHybrid('hybrid/people/森博嗣.md', '---\ntitle: 森博嗣\ntaxon: Person\n---\n', options).root;
+  const book = core.parseHybrid('hybrid/A.md', '---\ntitle: 本\ntaxon: Book\ncitation-authors: ["[[森博嗣]]"]\npublication-year: "2013"\n---\n', options).root;
+  const opened = [];
+  const host = { resolve: (target) => target === '森博嗣' ? { status: 'resolved', tree: person } : { status: 'missing', message: '' }, open: (t) => opened.push(t), register() {}, trees: () => [person, book] };
+  const value = renderMetadata(document, book, host).querySelector('.book-value');
+  assert.equal(value.textContent, '森博嗣');
+  value.querySelector('a').dispatchEvent(new document.defaultView.Event('click'));
+  assert.deepEqual(opened, ['hybrid/people/森博嗣.md']);
+  assert.deepEqual([...renderMetadata(document, person, host).querySelectorAll('.person-works-list li')].map(li => li.textContent), ['2013本']);
+});

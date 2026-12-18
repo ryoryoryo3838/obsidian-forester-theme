@@ -1,3 +1,4 @@
+import { citationAuthorName } from './citation-author';
 import type { HybridDiagnostic, HybridDocument, HybridIndex, HybridTree, PublicProjection, PublicTree, SourceRange } from './hybrid-types';
 import { inlineCodeEnd, resolveHybrid } from './hybrid-core';
 import { decodeWikilinkLabel, encodeWikilinkLabel } from './hybrid-literal-label';
@@ -132,7 +133,7 @@ export function publicBibliography(document: HybridDocument, tree: HybridTree): 
     }
     return false;
   };
-  return { citationAuthors: tree.meta.citationAuthors.filter(author => visibleOrigin(author)),
+  return { citationAuthors: tree.meta.citationAuthors.filter(author => visibleOrigin(author)).map(citationAuthorName),
     ...(tree.meta.publicationYear !== undefined && visibleOrigin() ? { publicationYear: tree.meta.publicationYear } : {}) };
 }
 

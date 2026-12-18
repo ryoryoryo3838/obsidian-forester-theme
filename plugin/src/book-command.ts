@@ -1,6 +1,7 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
 import { Failure, USER_AGENT, amazonUrl, bookNote, coverSources, fileTitle, fillBookFrontmatter, isPersonNote, personNote, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
+import { citationAuthorName } from './citation-author';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
 
 /** Obsidian's requestUrl as the fetch the book lookup takes (no CORS in the app). */
@@ -59,7 +60,7 @@ export async function createBookNote(app: App, input: string, root: string, take
 export async function ensurePeople(app: App, names: string[], root: string, taken: string[]): Promise<number> {
   const dir = normalizePath(root);
   let made = 0;
-  for (const name of new Set(names.map(n => n.trim()).filter(Boolean))) {
+  for (const name of new Set(names.map(n => citationAuthorName(n).trim()).filter(Boolean))) {
     const exists = app.vault.getMarkdownFiles().some(file => isPersonNote(app.metadataCache.getFileCache(file)?.frontmatter ?? {}, file.basename, name));
     const file = fileTitle(name);
     if (exists || !file) continue;
