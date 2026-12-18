@@ -785,7 +785,9 @@ function fileMatches(index: HybridIndex, file: string, fromPath: string): Hybrid
 /** Resolve file paths/anchors before bare names; preserve duplicate heading and ID ambiguity. */
 const folderOf = (path: string): string => path.split('/').slice(0, -1).join('/');
 
-/** Tree notes (X.tree.md) by folder and lowercase name X, built once per index. */
+/** Tree notes by folder and lowercase name X, built once per index: X.md
+ * that states a forester-id, or the older X.tree.md. A note with no
+ * forester-id is an ordinary Obsidian note, whose links stay native. */
 const treeNoteCache = new WeakMap<HybridIndex, Map<string, HybridDocument[]>>();
 function treeNotes(index: HybridIndex): Map<string, HybridDocument[]> {
   let notes = treeNoteCache.get(index);
@@ -793,8 +795,9 @@ function treeNotes(index: HybridIndex): Map<string, HybridDocument[]> {
     notes = new Map();
     for (const document of index.documents.values()) {
       const name = stem(document.path);
-      if (!/\.tree$/i.test(name)) continue;
-      const key = `${folderOf(document.path)}\u0000${name.slice(0, -'.tree'.length).toLowerCase()}`;
+      const older = /\.tree$/i.test(name);
+      if (!older && !document.root.id) continue;
+      const key = `${folderOf(document.path)}\u0000${(older ? name.slice(0, -'.tree'.length) : name).toLowerCase()}`;
       notes.set(key, [...(notes.get(key) ?? []), document]);
     }
     treeNoteCache.set(index, notes);
@@ -833,13 +836,13 @@ export function resolveHybrid(index: HybridIndex, target: string, fromPath: stri
   }
   if (target.includes('/') || /\.md$/i.test(target)) return resolution(index, fileMatches(index, target, fromPath).map(document => document.root), target);
   const key = target.toLowerCase();
-  // A tree note (X.tree.md, named X) beside the source wins over the
-  // forest-wide identity X: from en/aboutme.tree.md, [[research]] is
-  // en/research.tree.md whatever its identity, while from aboutme.tree.md it
-  // stays research.tree.md. So a folder of translations links among itself
+  // A tree note named X (X.md with a forester-id, or X.tree.md) beside the source wins
+  // over the forest-wide identity X: from en/aboutme.md, [[research]] is
+  // en/research.md whatever its identity, while from aboutme.md it stays
+  // research.md. So a folder of translations links among itself
   // with the same names as the originals. Only one such neighbour settles it;
   // otherwise the forest-wide lookup below decides, ambiguity included.
-  const neighbours = treeNotes(index).get(`${folderOf(fromPath)}\u0000${key}`) ?? [];
+  const neighbours = (treeNotes(index).get(`${folderOf(fromPath)}\u0000${key}`) ?? []).filter(document => document.path !== fromPath);
   if (neighbours.length === 1) return resolution(index, [neighbours[0].root], target);
   const candidates = [...(index.ids.get(key) ?? [])];
   for (const document of index.documents.values()) {

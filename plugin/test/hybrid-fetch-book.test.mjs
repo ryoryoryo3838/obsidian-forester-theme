@@ -99,9 +99,9 @@ test('ISBN mode prefers openBD, fills gaps from NDL, sanitizes and embeds the co
   const routes = { ...openbd({ title: '喜嶋先生の静かな世界 = The Silent World of Dr.Kishima', author: '森博嗣／著', pubdate: '20131015', cover: 'https://cover.openbd.jp/9784062776813.jpg' }), ...ndl([ndlItem({ issued: '1999' })]), 'https://cover.openbd.jp/': jpeg() };
   const r = await run(['--vault', vault, '--isbn', '4062776812'], routes, () => seq[i++]);
   assert.equal(r.error, undefined, r.error?.message);
-  assert.deepEqual(r.lines, [{ status: 'ok', path: 'PUBLIC/books/喜嶋先生の静かな世界.tree.md', id: 'CCCCCC', cover: true, sources: ['openbd', 'ndl'] }]);
+  assert.deepEqual(r.lines, [{ status: 'ok', path: 'PUBLIC/books/喜嶋先生の静かな世界.md', id: 'CCCCCC', cover: true, sources: ['openbd', 'ndl'] }]);
   assert.equal(r.calls.length, 3);
-  const note = await readFile(join(vault, 'PUBLIC/books/喜嶋先生の静かな世界.tree.md'), 'utf8');
+  const note = await readFile(join(vault, 'PUBLIC/books/喜嶋先生の静かな世界.md'), 'utf8');
   assert.equal(note, '---\nforester-id: CCCCCC\ntitle: "喜嶋先生の静かな世界"\ntaxon: Book\ncitation-authors:\n  - "森博嗣"\npublication-year: "2013"\nexternal: "https://ndlsearch.ndl.go.jp/books/R100000002-I000012345678"\nisbn: "9784062776813"\n---\n![[9784062776813.jpg]]\n\n');
   assert.ok(!/^#/m.test(note.split('---\n')[2]));
   const image = await readFile(join(vault, 'PUBLIC/books/_assets/9784062776813.jpg'));
@@ -115,7 +115,7 @@ test('NDL-only record works; progressive cover is skipped and reported', () => v
   const r = await run(['--vault', vault, '--isbn', ISBN, '--folder', 'Books'], { ...openbd({ cover: 'https://cover.openbd.jp/x.jpg' }), ...ndl([ndlItem({ isbn: '978-4-06-216636-2', title: 'Wrong' }), ndlItem()]), 'https://cover.openbd.jp/': jpeg({ frame: 0xc2 }) });
   assert.equal(r.error, undefined, r.error?.message);
   assert.equal(r.lines[0].cover, false); assert.equal(r.lines[0].coverSkipped, 'unsupported-or-unavailable');
-  const note = await readFile(join(vault, 'Books/喜嶋先生の静かな世界.tree.md'), 'utf8');
+  const note = await readFile(join(vault, 'Books/喜嶋先生の静かな世界.md'), 'utf8');
   assert.match(note, /citation-authors:\n {2}- "森博嗣"\npublication-year: "2013"\n/);
   assert.ok(!note.includes('![['));
   assert.ok(!existsSync(join(vault, 'Books/_assets')));
@@ -125,7 +125,7 @@ test('no cover field: no image request, no embed; missing NDL record omits exter
   const r = await run(['--vault', vault, '--isbn', ISBN], { ...openbd({ title: 'T', pubdate: '2013-10' }), ...ndl([]) });
   assert.equal(r.error, undefined);
   assert.deepEqual(r.lines[0].sources, ['openbd']); assert.equal(r.calls.length, 2);
-  const note = await readFile(join(vault, 'PUBLIC/books/T.tree.md'), 'utf8');
+  const note = await readFile(join(vault, 'PUBLIC/books/T.md'), 'utf8');
   assert.ok(!note.includes('external')); assert.match(note, /citation-authors: \[\]/);
 }));
 
@@ -149,6 +149,6 @@ test('fail-closed: bad ISBN, unknown book, unsafe folders, symlinks, network err
 
 test('title sanitization strips link and path syntax from the file name only', () => vaultFixture(async vault => {
   const r = await run(['--vault', vault, '--isbn', ISBN], { ...openbd({ title: 'A/B: [C]#D|E?' }), ...ndl([]) });
-  assert.equal(r.lines[0].path, 'PUBLIC/books/A B C D E.tree.md');
+  assert.equal(r.lines[0].path, 'PUBLIC/books/A B C D E.md');
   assert.match(await readFile(join(vault, r.lines[0].path), 'utf8'), /title: "A\/B: \[C\]#D\|E\?"/);
 }));

@@ -175,7 +175,7 @@ export async function fetchBook(argv:string[],deps:BookDeps):Promise<void>{
  const name=fileTitle(book.title);
  if(!name)throw new Failure('unsafe-title');
 
- const dir=await ensureFolder(vault,folder),note=join(dir,name+'.tree.md');
+ const dir=await ensureFolder(vault,folder),note=join(dir,name+'.md');
  try{await lstat(note);throw new Failure('exists');}catch(e){if(e instanceof Failure)throw e;}
  let cover:Uint8Array|undefined;
  if(book.cover){

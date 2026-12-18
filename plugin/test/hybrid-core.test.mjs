@@ -277,6 +277,17 @@ test('a bare name resolves to the note beside the source before a forest-wide id
   assert.equal(core.resolveHybrid(index, 'research-en', jaAbout.path).tree, en.root);
 });
 
+test('a plain X.md beside the source counts as a neighbour too', () => {
+  const ja = parse('---\nforester-id: research\n---\n# 研究\n', 'PUBLIC/research.md');
+  const en = parse('---\nforester-id: research-en\n---\n# Research\n', 'PUBLIC/en/research.md');
+  const jaAbout = parse('---\nforester-id: aboutme\n---\n![[research]]\n', 'PUBLIC/aboutme.md');
+  const enAbout = parse('---\nforester-id: aboutme-en\n---\n![[research]]\n', 'PUBLIC/en/aboutme.md');
+  const index = core.indexHybrid([ja, en, jaAbout, enAbout]);
+  assert.equal(core.resolveHybrid(index, 'research', enAbout.path).tree, en.root);
+  assert.equal(core.resolveHybrid(index, 'research', jaAbout.path).tree, ja.root);
+  assert.equal(core.resolveHybrid(index, 'PUBLIC/research', enAbout.path).tree, ja.root);
+});
+
 test('explicit paths, block IDs and nested same-note headings preserve ambiguity', () => {
   const a = parse('---\nforester-id: SAME\n---\n# Root\n## Parent ^p\n### Child ^child\n## Other\n### Child ^other-child\n## Duplicated\n## Duplicated\n', 'hybrid/Same.md');
   const b = parse('## Parent ^foreign\n', 'else/Same.md', { folders: ['else'] });
