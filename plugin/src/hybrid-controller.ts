@@ -12,6 +12,7 @@ import { appendSlug, appendTaxon, renderMetadata, renderTreeHeader, type HeaderH
 import { treeOccurrence, embedOccurrence, syntaxReady } from './hybrid-controller-helpers';
 import { createTreeRelations, createTreeRelationsAsync } from './hybrid-relations';
 import { registerHybridInput, type HybridInputHost } from './hybrid-input';
+import { foldSections } from './hybrid-fold';
 import { registerHybridSidebar, type SidebarOutlineEntry } from './hybrid-sidebar';
 import type { HybridDiagnostic, HybridDocument, HybridIndex, HybridOptions, HybridTree, HybridSavePlan } from './hybrid-types';
 
@@ -1331,14 +1332,14 @@ export class HybridController {
       this.bindTreeRoute(header, tree, component); el.append(header);
     }
     const body = el.ownerDocument.createElement('div'); body.className = 'hybrid-tree-body'; el.append(body);
-    if (flags.expanded === false) {
-      // `-e`: collapsed like Forester's `mainmatter collapsed`. As on the site,
-      // the tree's own heading opens and closes it, and a closed one says there
-      // is more behind its title with " …" (the theme draws it). Links in the
-      // heading keep their own clicks. Without a heading (`-h -e`) a bare "…"
-      // stands in for it.
-      body.hidden = true;
-      const heading = el.querySelector<HTMLElement>(':scope > .hybrid-tree-header > :is(h1, h2)');
+    // The tree's own heading opens and closes it, as on the site. `-e` starts it
+    // closed, like Forester's `mainmatter collapsed`, and a closed one says there
+    // is more behind its title with " …" (the theme draws it). Links in the
+    // heading keep their own clicks. Without a heading (`-h -e`) a bare "…"
+    // stands in for it; `-h` alone has nothing to fold by.
+    const heading = el.querySelector<HTMLElement>(':scope > .hybrid-tree-header > :is(h1, h2)');
+    if (heading || flags.expanded === false) {
+      body.hidden = flags.expanded === false;
       const toggle = heading ?? el.ownerDocument.createElement('button');
       if (!heading) { (toggle as HTMLButtonElement).type = 'button'; toggle.className = 'hybrid-embed-toggle'; toggle.textContent = '…'; el.insertBefore(toggle, body); }
       else { toggle.classList.add('hybrid-embed-toggle-heading'); toggle.tabIndex = 0; toggle.setAttribute('role', 'button'); }
@@ -1363,6 +1364,7 @@ export class HybridController {
       this.decorateHeadings(body, doc, tree.contentFrom, tree.to, index, component, tree, occurrence);
       this.applySlots(body, section.slots, doc, component, index, [...stack, tree.key], budget, tree, occurrence);
       this.bindIdLinks(body, doc, tree.contentFrom, tree.to, index, component);
+      foldSections(body, component);
     }).catch(error => {
       if (!cancelled) { body.classList.add('hybrid-error'); body.textContent = `Hybrid: ${String(error)}`; new Notice(body.textContent, 8000); }
     });
