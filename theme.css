@@ -322,10 +322,12 @@
 
 /* ── Career ───────────────────────────────────────────────────────────────── */
 /* "> [!career]" sets its lists as miya.css does on the site, like the contact
-   list there: one item per row between rules, with no bullet, frame or
-   title. The site also sets each item's period in a column of its own; that
-   needs the period marked up, which Obsidian does not do, so here the period
-   stays at the start of the row. */
+   list there: one item per row between rules, the period that opens it in a
+   column of its own in ink-muted, and the rest beside it; no bullet, frame or
+   title. The Forester plugin wraps the period in .career-date and the rest in
+   .career-what (src/career.ts), as the site's decorate.py does; without the
+   plugin the rows keep their rules and the period stays at the start. On a
+   narrow pane the period stands above the rest. */
 
 .callout[data-callout="career"] {
 	--callout-padding: 0;
@@ -334,6 +336,7 @@
 	background: none;
 	mix-blend-mode: normal;
 	color: inherit;
+	container-type: inline-size;
 }
 
 .callout[data-callout="career"] > .callout-title {
@@ -358,6 +361,14 @@
 	padding: 8px 0;
 	margin-inline-start: 0;
 	border-top: 1px solid var(--forester-line);
+	overflow-wrap: anywhere;
+}
+
+.callout[data-callout="career"] li:has(> .career-date) {
+	display: grid;
+	grid-template-columns: 11em minmax(0, 1fr);
+	align-items: baseline;
+	gap: 16px;
 }
 
 .callout[data-callout="career"] li:last-child {
@@ -366,6 +377,19 @@
 
 .callout[data-callout="career"] li > :is(.list-bullet, .list-collapse-indicator) {
 	display: none;
+}
+
+.callout[data-callout="career"] .career-date {
+	color: var(--forester-ink-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+@container (max-width: 30rem) {
+	.callout[data-callout="career"] li:has(> .career-date) {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
 }
 
 /* ── Rules, marks, media ──────────────────────────────────────────────────── */

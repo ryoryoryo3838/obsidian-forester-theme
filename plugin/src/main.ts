@@ -41,6 +41,7 @@ import {
 import { DEFAULT_SETTINGS, ForesterSettingTab, type ForesterSettings } from "./settings";
 import { HybridController } from './hybrid-controller';
 import { hybridOptions } from './hybrid-config';
+import { markCareer } from "./career";
 
 /** Marks elements we have already rewritten so passes stay idempotent. */
 const DONE = "data-forester";
@@ -117,6 +118,9 @@ export default class ForesterPlugin extends Plugin {
 		});
 
 		this.applySaveHook();
+
+		// "> [!career]": the period of each item in a column, as on the site.
+		this.registerMarkdownPostProcessor((el) => markCareer(el));
 
 		this.addSettingTab(new ForesterSettingTab(this.app, this));
 		// No document-wide legacy observer or scan is started.

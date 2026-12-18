@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
-    "test": "npm run test:legacy && npm run test:hybrid && npm run test:workspace && npm run test:styles",
+    "test": "npm run test:legacy && npm run test:hybrid && npm run test:workspace && npm run test:styles && npm run test:career",
+    "test:career": "esbuild src/career.ts --bundle --format=esm --outdir=test/build --out-extension:.js=.mjs --log-level=warning && node --test test/career.test.mjs",
     "test:workspace": "node test/run-v2-workspace.mjs",
     "test:styles": "node --test test/hybrid-styles.test.mjs test/hybrid-theme-v2.test.mjs test/hybrid-backmatter-styles.test.mjs",
     "test:public-controls": "esbuild src/hybrid-core.ts src/hybrid-public.ts src/hybrid-public-forest.ts --bundle --format=esm --platform=node --outdir=test/build --out-extension:.js=.mjs --log-level=warning && npm run build:public && node --test --test-reporter=tap test/hybrid-public-controls.test.mjs test/hybrid-public-controls-cli.test.mjs && node test/run-hybrid-controller.mjs test/hybrid-public-controls-local.test.mjs",
