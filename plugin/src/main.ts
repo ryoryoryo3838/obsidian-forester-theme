@@ -42,6 +42,7 @@ import { DEFAULT_SETTINGS, ForesterSettingTab, type ForesterSettings } from "./s
 import { HybridController } from './hybrid-controller';
 import { hybridOptions } from './hybrid-config';
 import { markCareer } from "./career";
+import { markTimeline } from "./timeline";
 import { renderBibtex } from "./bibtex";
 
 /** Marks elements we have already rewritten so passes stay idempotent. */
@@ -122,6 +123,8 @@ export default class ForesterPlugin extends Plugin {
 
 		// "> [!career]": the period of each item in a column, as on the site.
 		this.registerMarkdownPostProcessor((el) => markCareer(el));
+		// "> [!timeline]": the notes index, the year and each day as taxa, as on the site.
+		this.registerMarkdownPostProcessor((el) => markTimeline(el));
 		// ```bibtex: a closed fold naming the entry, with a copy button (Obsidian only).
 		this.registerMarkdownCodeBlockProcessor("bibtex", (source, el) =>
 			renderBibtex(source, el, (text) => navigator.clipboard.writeText(text)),

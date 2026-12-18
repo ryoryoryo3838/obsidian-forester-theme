@@ -327,11 +327,9 @@
    title. The Forester plugin wraps the period in .career-date and the rest in
    .career-what (src/career.ts), as the site's decorate.py does; without the
    plugin the rows keep their rules and the period stays at the start. On a
-   narrow pane the period stands above the rest. "> [!timeline]" (the notes
-   index, one writing per row) is set the same way, with a narrower column
-   for its single days. */
+   narrow pane the period stands above the rest. */
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) {
+.callout[data-callout="career"] {
 	--callout-padding: 0;
 	--callout-border-width: 0;
 	--callout-radius: 0;
@@ -341,61 +339,149 @@
 	container-type: inline-size;
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) > .callout-title {
+.callout[data-callout="career"] > .callout-title {
 	display: none;
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) > .callout-content {
+.callout[data-callout="career"] > .callout-content {
 	padding: 0;
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) > .callout-content > :first-child {
+.callout[data-callout="career"] > .callout-content > :first-child {
 	margin-top: 0;
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) ul {
+.callout[data-callout="career"] ul {
 	list-style: none;
 	padding-inline-start: 0;
 	margin-inline-start: 0;
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) li {
+.callout[data-callout="career"] li {
 	padding: 8px 0;
 	margin-inline-start: 0;
 	border-top: 1px solid var(--forester-line);
 	overflow-wrap: anywhere;
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) li:has(> .career-date) {
+.callout[data-callout="career"] li:has(> .career-date) {
 	display: grid;
 	grid-template-columns: 11em minmax(0, 1fr);
 	align-items: baseline;
 	gap: 16px;
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) li:last-child {
+.callout[data-callout="career"] li:last-child {
 	border-bottom: 1px solid var(--forester-line);
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) li > :is(.list-bullet, .list-collapse-indicator) {
+.callout[data-callout="career"] li > :is(.list-bullet, .list-collapse-indicator) {
 	display: none;
 }
 
-.callout:is([data-callout="career"], [data-callout="timeline"]) .career-date {
+.callout[data-callout="career"] .career-date {
 	color: var(--forester-ink-muted);
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 }
 
-.callout[data-callout="timeline"] li:has(> .career-date) {
-	grid-template-columns: 6.5em minmax(0, 1fr);
-}
-
 @container (max-width: 30rem) {
-	.callout:is([data-callout="career"], [data-callout="timeline"]) li:has(> .career-date) {
+	.callout[data-callout="career"] li:has(> .career-date) {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 0;
 	}
+}
+
+/* ── Timeline ─────────────────────────────────────────────────────────────── */
+/* "> [!timeline]", the notes index, as miya.css sets it on the site: a
+   bullet list of writings under an item per year, the year and each day as
+   taxa ("2026.", "12月11日. title", src/timeline.ts), the venue on a line
+   below in ink-muted, the writings of a year on a 1px rule with a small open
+   circle each. No bullet, frame or title. */
+
+.callout[data-callout="timeline"] {
+	--callout-padding: 0;
+	--callout-border-width: 0;
+	--callout-radius: 0;
+	background: none;
+	mix-blend-mode: normal;
+	color: inherit;
+}
+
+.callout[data-callout="timeline"] > .callout-title {
+	display: none;
+}
+
+.callout[data-callout="timeline"] > .callout-content {
+	padding: 0;
+}
+
+.callout[data-callout="timeline"] > .callout-content > :first-child {
+	margin-top: 0;
+}
+
+.callout[data-callout="timeline"] ul {
+	list-style: none;
+	padding-inline-start: 0;
+	margin-inline-start: 0;
+}
+
+.callout[data-callout="timeline"] li {
+	margin-inline-start: 0;
+}
+
+.callout[data-callout="timeline"] li > :is(.list-bullet, .list-collapse-indicator) {
+	display: none;
+}
+
+.callout[data-callout="timeline"] .callout-content > ul > li + li {
+	margin-top: 24px;
+}
+
+.callout[data-callout="timeline"] .timeline-year {
+	display: block;
+	margin-bottom: 4px;
+	font-size: 17px;
+	line-height: 24px;
+	font-variant-numeric: tabular-nums;
+}
+
+.callout[data-callout="timeline"] .taxon {
+	font-weight: bolder;
+	color: var(--forester-ink-taxon);
+}
+
+.callout[data-callout="timeline"] .callout-content > ul > li > ul {
+	margin-inline-start: 4px;
+	border-left: 1px solid var(--forester-line);
+}
+
+.callout[data-callout="timeline"] .callout-content > ul > li > ul > li {
+	position: relative;
+	padding: 8px 8px 8px 20px;
+	overflow-wrap: anywhere;
+}
+
+.callout[data-callout="timeline"] .callout-content > ul > li > ul > li::before {
+	content: "";
+	position: absolute;
+	left: -4px;
+	top: calc(8px + 0.6em);
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	background: var(--background-primary);
+	box-shadow: inset 0 0 0 1px var(--forester-ink-muted);
+}
+
+.callout[data-callout="timeline"] .timeline-title {
+	display: block;
+	font-weight: 700;
+}
+
+.callout[data-callout="timeline"] .timeline-meta {
+	display: block;
+	color: var(--forester-ink-muted);
 }
 
 /* ── Rules, marks, media ──────────────────────────────────────────────────── */
