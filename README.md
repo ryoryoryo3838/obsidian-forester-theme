@@ -136,7 +136,7 @@ cover: "[[9784003368916.jpg]]"    # 書影
 
 開いているノートの front matter に `isbn` があるときは、どちらのコマンドも ISBN を尋ねずに、その本の書誌と書影をそのノートに取ってきます。既にあるノートには **Fill book record (ISBN or title search)** を使います。開いているノートの `isbn` から、無ければ書名で NDL サーチを検索して選んだ本から、空いている項目だけを埋めます（書いてある値は変えません）。書影も同じく `_assets` に保存して `cover` に入れます。
 
-本文は読書メモだけで構いません。taxon が Book のノートは見出しと日付の下に、書影と書誌欄（著者・出版・出版年・ISBN・書誌リンク）を並べます。サイトでも同じです。書影は openBD、なければ Google Books のサムネイルを探し、baseline JPEG に変換して保存します（書影の権利は各版元にあります。openBD 以外は掲載可否を自分で判断してください）。どちらにもないときは、自分で保存した画像（PNG・WebP なども可）を、ノートを開いた状態でコマンド **Set book cover from image** から選ぶと、JPEG に変換して `_assets` に保存し `cover` に入れます。公開できる書影は公開範囲内の JPEG だけで、それ以外は公開時に `unvetted-asset` で止まります。
+本文は読書メモだけで構いません。taxon が Book のノートは見出しと日付の下に、書影と書誌欄（著者・出版・出版年・ISBN・書誌リンク）を並べます。サイトでも同じです。書影は openBD、なければ Google Books のサムネイルを探し、baseline JPEG に変換して保存します（書影の権利は各版元にあります。openBD 以外は掲載可否を自分で判断してください）。どちらにもないときは手で入れます。**Open book on Amazon** でノートの ISBN の Amazon.co.jp のページをブラウザで開き、書影を右クリックでコピーして、**Set book cover from clipboard** を実行すると、JPEG に変換して `_assets/<ISBN>.jpg` に保存し `cover` に入れます（Amazon からの自動取得はしません。画像の権利は版元にあり、サイトへの掲載は自己判断です）。保存済みの画像（PNG・WebP なども可）なら **Set book cover from image** で選べます。公開できる書影は公開範囲内の JPEG だけで、それ以外は公開時に `unvetted-asset` で止まります。
 
 ## 非公開と部分公開
 

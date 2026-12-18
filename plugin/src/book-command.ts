@@ -1,5 +1,5 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
-import { Failure, USER_AGENT, bookNote, coverSources, fileTitle, fillBookFrontmatter, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
+import { Failure, USER_AGENT, amazonUrl, bookNote, coverSources, fileTitle, fillBookFrontmatter, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
 
@@ -108,19 +108,37 @@ class CoverPicker extends FuzzySuggestModal<TFile> {
   onChooseItem(file: TFile): void { this.choose(file); }
 }
 
-/** The command: re-encode a picked image as the note's cover, _assets/<isbn or note name>.jpg, and point cover at it. */
+/** Re-encode image bytes as the note's cover, _assets/<isbn or note name>.jpg, and point cover at it. */
+async function setCover(app: App, note: TFile, bytes: ArrayBuffer): Promise<void> {
+  const jpeg = await toPublicJpeg(bytes);
+  if (!jpeg) { new Notice('この画像は読み込めませんでした。'); return; }
+  const fm = app.metadataCache.getFileCache(note)?.frontmatter ?? {};
+  const name = `${normalizeIsbn(String(fm.isbn ?? '')) ?? fileTitle(note.basename)}.jpg`;
+  await writeCover(app, note.parent?.path ?? '', name, jpeg, true);
+  await app.fileManager.processFrontMatter(note, front => { front.cover = `[[${name}]]`; });
+  new Notice(`書影を _assets/${name} に保存しました。`, 6000);
+}
+
+const coverFailed = (error: unknown): void => { new Notice('書影を保存できませんでした。'); console.error('Forester: book cover', error); };
+
+/** The command: a picked vault image becomes the open note's cover (the image itself stays). */
 export function setCoverFromImage(app: App): void {
   const note = app.workspace.getActiveFile();
   if (!note || note.extension !== 'md') { new Notice('書影を付けるノートを開いてください。'); return; }
-  new CoverPicker(app, image => { void (async () => {
-    const jpeg = await toPublicJpeg(await app.vault.readBinary(image));
-    if (!jpeg) { new Notice('この画像は読み込めませんでした。'); return; }
-    const fm = app.metadataCache.getFileCache(note)?.frontmatter ?? {};
-    const name = `${normalizeIsbn(String(fm.isbn ?? '')) ?? fileTitle(note.basename)}.jpg`;
-    await writeCover(app, note.parent?.path ?? '', name, jpeg, true);
-    await app.fileManager.processFrontMatter(note, front => { front.cover = `[[${name}]]`; });
-    new Notice(`書影を _assets/${name} に保存しました。元の画像はそのまま残っています。`, 6000);
-  })().catch(error => { new Notice('書影を保存できませんでした。'); console.error('Forester: book cover', error); }); }).open();
+  new CoverPicker(app, image => { void app.vault.readBinary(image).then(bytes => setCover(app, note, bytes)).catch(coverFailed); }).open();
+}
+
+/** The command: the image on the clipboard (copied from a page in the browser) becomes the open note's cover. */
+export function setCoverFromClipboard(app: App): void {
+  const note = app.workspace.getActiveFile();
+  if (!note || note.extension !== 'md') { new Notice('書影を付けるノートを開いてください。'); return; }
+  void (async () => {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find(t => t.startsWith('image/'));
+      if (type) { await setCover(app, note, await (await item.getType(type)).arrayBuffer()); return; }
+    }
+    new Notice('クリップボードに画像がありません。ブラウザで画像をコピーしてから実行してください。');
+  })().catch(coverFailed);
 }
 
 /** Fill the open note's empty book fields from the ISBN's record; its cover goes in _assets beside it. */
@@ -166,6 +184,13 @@ export function activeIsbn(app: App): { file: TFile; isbn: string } | undefined 
   if (!file || file.extension !== 'md') return undefined;
   const isbn = normalizeIsbn(String(app.metadataCache.getFileCache(file)?.frontmatter?.isbn ?? ''));
   return isbn ? { file, isbn } : undefined;
+}
+
+/** The command: the open note's book on Amazon.co.jp in the browser, to save its cover by hand. */
+export function openOnAmazon(app: App): void {
+  const found = activeIsbn(app);
+  if (!found) { new Notice('isbn のあるノートを開いてください。'); return; }
+  window.open(amazonUrl(found.isbn));
 }
 
 /** The command: the note's own isbn when it has one, otherwise a search. */

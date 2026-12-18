@@ -190,3 +190,16 @@ export async function coverSources(deps:BookDeps,book:Book):Promise<string[]>{
  }catch{/* Google Books is only a fallback */}
  return sources;
 }
+
+/**
+ * The book's page on Amazon.co.jp, for opening in the browser (a cover is saved
+ * from there by hand; nothing is fetched from Amazon). A 978 ISBN-13's ISBN-10
+ * is the book's ASIN; a 979 has none, so it is a search in Books.
+ */
+export function amazonUrl(isbn13:string):string{
+ if(isbn13.startsWith('978')){
+  const body=isbn13.slice(3,12),sum=[...body].reduce((a,c,i)=>a+Number(c)*(10-i),0),check=(11-sum%11)%11;
+  return 'https://www.amazon.co.jp/dp/'+body+(check===10?'X':String(check));
+ }
+ return 'https://www.amazon.co.jp/s?k='+isbn13+'&i=stripbooks';
+}

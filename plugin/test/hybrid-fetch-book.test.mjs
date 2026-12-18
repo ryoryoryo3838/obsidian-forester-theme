@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile, readFile, readdir, rm, symlink } from 'node:
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { fetchBook, normalizeIsbn, cleanAuthors, parseNdl, fillBookFrontmatter, coverSources } from '../dist/fetch-book.mjs';
+import { fetchBook, normalizeIsbn, cleanAuthors, parseNdl, fillBookFrontmatter, coverSources, amazonUrl } from '../dist/fetch-book.mjs';
 
 const ISBN = '9784062776813';
 const segment = (marker, payload) => Buffer.concat([Buffer.from([0xff, marker, (payload.length + 2) >> 8, (payload.length + 2) & 0xff]), payload]);
@@ -180,4 +180,11 @@ test('cover sources: openBD, then a Google Books thumbnail over https', async ()
   assert.deepEqual(await coverSources({ fetch: elsewhere.fetch }, { isbn: ISBN, authors: [], sources: [] }), []);
   const down = fake({ 'https://www.googleapis.com/': new Error('down') });
   assert.equal((await coverSources({ fetch: down.fetch }, { isbn: ISBN, authors: [], sources: [] })).length, 0);
+});
+
+test('Amazon page: a 978 ISBN-13 opens its ISBN-10 (the ASIN), a 979 a Books search', () => {
+  assert.equal(amazonUrl(ISBN), 'https://www.amazon.co.jp/dp/4062776812');
+  assert.equal(amazonUrl('9784088757711'), 'https://www.amazon.co.jp/dp/4088757718');
+  assert.equal(amazonUrl('9780804429573'), 'https://www.amazon.co.jp/dp/080442957X');
+  assert.equal(amazonUrl('9791032305690'), 'https://www.amazon.co.jp/s?k=9791032305690&i=stripbooks');
 });
