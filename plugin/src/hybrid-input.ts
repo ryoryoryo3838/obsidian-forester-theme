@@ -1,5 +1,5 @@
 import { EditorSuggest, Notice, SuggestModal, type Editor, type EditorPosition, type EditorSuggestContext, type EditorSuggestTriggerInfo, type Plugin, type TFile } from 'obsidian';
-import { parseHybrid } from './hybrid-core';
+import { headingEmbedLine, parseHybrid } from './hybrid-core';
 import type { HybridDocument, HybridIndex, HybridResolution, HybridTree } from './hybrid-types';
 
 /** I/O, ID minting and post-await editor/disk CAS belong to the controller. */
@@ -659,6 +659,12 @@ function preferSuggest(plugin: Plugin, suggest: EditorSuggest<unknown>): void {
   if (at > 0) { list.splice(at, 1); list.unshift(suggest); }
 }
 
+const inFence = (editor: Editor, line: number): boolean => {
+  let open = false;
+  for (let i = 0; i < line; i++) if (/^\s{0,3}(?:```|~~~)/.test(editor.getLine(i))) open = !open;
+  return open;
+};
+
 /** Register input support only; importing this module never changes editors. */
 export function registerHybridInput(plugin: Plugin, host: HybridInputHost): { prepareSearch(): Promise<void> } {
   const support = new InputSupport(plugin, host);
@@ -675,6 +681,23 @@ export function registerHybridInput(plugin: Plugin, host: HybridInputHost): { pr
   const flags = new HybridEmbedFlagSuggest(support);
   plugin.registerEditorSuggest(flags);
   plugin.register(() => flags.close());
+  // Confirming a `## ![[x]]` line (the caret leaves it, as Enter does) rewrites it to `![[x|h2]]`.
+  let last: { editor: Editor; line: number } | undefined;
+  plugin.registerEvent(plugin.app.workspace.on('editor-change', (editor, info) => {
+    const line = editor.getCursor('head').line;
+    const previous = last?.editor === editor && last.line !== line ? last.line : undefined;
+    last = { editor, line };
+    for (const at of new Set([previous, line - 1])) {
+      if (at === undefined || at < 0 || at === line) continue;
+      let text: string;
+      try { if (at >= editor.lineCount()) continue; text = editor.getLine(at); } catch { continue; } // a line deleted since
+      const rewritten = headingEmbedLine(text);
+      if (rewritten === undefined || inFence(editor, at)) continue;
+      const from = { line: at, ch: 0 }, to = { line: at, ch: text.length };
+      if (!support.capture(editor, info.file, from, from)) continue;
+      editor.replaceRange(rewritten, from, to);
+    }
+  }));
   for (const [command, id, name] of [
     ['subtree', 'insert-subtree', 'Insert subtree'],
     ['transclude', 'insert-tree-embed', 'Insert tree embed'],

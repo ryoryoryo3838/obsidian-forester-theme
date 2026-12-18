@@ -533,22 +533,60 @@ const embedFlagNames: Record<string, keyof EmbedFlags> = {
 
 /**
  * v0.6 embed flags after `|` in `![[target|-h -t +m]]`. The text is flags only
- * when every space-separated word is `+name` or `-name`; otherwise it is an
- * ordinary alias and this returns `undefined`. A flag given twice, or both ways,
- * is an error rather than a silent choice.
+ * when every space-separated word is `+name`, `-name` or a level `h2`–`h6`;
+ * otherwise it is an ordinary alias and this returns `undefined`. A flag given
+ * twice, or both ways, is an error rather than a silent choice.
+ *
+ * `hN` places the embedded tree at heading level N: every section of level N
+ * or deeper that is still open above the embed ends there, so the tree becomes
+ * a sibling of the `##`…`######` of that level instead of the last section's
+ * child. It is structure, read by parseHybrid, not a Forester flag.
  */
-export function parseEmbedFlags(text: string): { flags: EmbedFlags; error?: string } | undefined {
+export function parseEmbedFlags(text: string): { flags: EmbedFlags; level?: number; error?: string } | undefined {
   const words = text.trim().split(/[ \t]+/);
-  if (!text.trim() || !words.every(word => /^[+-][a-z]+$/.test(word) && Object.prototype.hasOwnProperty.call(embedFlagNames, word.slice(1)))) return undefined;
+  const isFlag = (word: string) => /^h[2-6]$/.test(word) ||
+    (/^[+-][a-z]+$/.test(word) && Object.prototype.hasOwnProperty.call(embedFlagNames, word.slice(1)));
+  if (!text.trim() || !words.every(isFlag)) return undefined;
   const flags = { ...DEFAULT_EMBED_FLAGS };
   const seen = new Set<keyof EmbedFlags>();
+  let level: number | undefined;
   for (const word of words) {
+    if (word[0] === 'h') {
+      if (level !== undefined) return { flags, level, error: 'The embed level is given more than once' };
+      level = Number(word.slice(1));
+      continue;
+    }
     const name = embedFlagNames[word.slice(1)];
-    if (seen.has(name)) return { flags, error: `The embed flag ${name} is given more than once` };
+    if (seen.has(name)) return { flags, level, error: `The embed flag ${name} is given more than once` };
     seen.add(name);
     flags[name] = word[0] === '+';
   }
-  return { flags };
+  return { flags, ...(level !== undefined ? { level } : {}) };
+}
+
+/** The `hN` level of an embed standing alone on its line, if it carries one. */
+export function embedLevel(line: string): number | undefined {
+  const m = /^ {0,3}!\[\[[^\]|\n]+\|([^\]\n]*)\]\][ \t]*\r?$/.exec(line);
+  return m ? parseEmbedFlags(m[1])?.level : undefined;
+}
+
+/**
+ * `## ![[x]]` — a heading made of one embed — is written `![[x|h2]]`: the embed
+ * at heading level 2 (see parseEmbedFlags). Flags already after `|` are kept and
+ * the level replaces any written before; an alias, or anything else beside the
+ * embed, leaves the line alone. Returns the rewritten line, or undefined.
+ */
+export function headingEmbedLine(line: string): string | undefined {
+  const m = /^ {0,3}(#{2,6})[ \t]+!\[\[([^[\]|\r\n]+)(?:\|([^[\]\r\n]*))?\]\][ \t]*$/.exec(line);
+  if (!m) return undefined;
+  const [, hashes, target, alias] = m;
+  if (/\.[A-Za-z0-9]+$/.test(target) && !/\.md$/i.test(target)) return undefined; // an attachment, not a tree
+  let words: string[] = [];
+  if (alias !== undefined && alias.trim()) {
+    if (!parseEmbedFlags(alias)) return undefined;
+    words = alias.trim().split(/[ \t]+/).filter(word => !/^h[2-6]$/.test(word));
+  }
+  return `![[${target}|${[...words, `h${hashes.length}`].join(' ')}]]`;
 }
 
 /** Parse default-on Markdown without rewriting source; exclusions remain ordinary Markdown. */
@@ -606,7 +644,19 @@ export function parseHybrid(path: string, source: string, options: HybridOptions
     for (const line of lines) {
       if (line.from < (fm.range?.to ?? 0)) continue;
       const heading = /^ {0,3}(#{1,6})(?:[ \t]+(.*?)|[ \t]*)$/.exec(line.text);
-      if (!heading || overlaps(protectedRanges, line.from, line.from + line.text.indexOf('#') + heading[1].length)) continue;
+      if (!heading) {
+        // `![[x|h2]]` ends the open sections of its level or deeper, as a heading would.
+        const placed = embedLevel(line.text);
+        if (placed !== undefined && !overlaps(protectedRanges, line.from, line.end)) {
+          while (stack.length > 1 && stack[stack.length - 1].level >= placed) {
+            const ended = stack.pop()!;
+            ended.to = line.from;
+            ended.endLine = line.line;
+          }
+        }
+        continue;
+      }
+      if (overlaps(protectedRanges, line.from, line.from + line.text.indexOf('#') + heading[1].length)) continue;
       const level = heading[1].length;
       while (stack.length > 1 && stack[stack.length - 1].level >= level) {
         const ended = stack.pop()!;

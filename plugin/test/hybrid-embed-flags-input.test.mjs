@@ -73,3 +73,16 @@ test('v0.6: rendered embeds follow -n, -e and +m like Forester', async () => {
   assert.equal(bare.querySelector('.hybrid-tree-body').hidden, false);
   h.plugin.unload();
 });
+
+test('confirming a ## ![[x]] line with Enter writes it as ![[x|h2]]', async () => {
+  const { h } = await start();
+  const line = '## ![[Book|-e]]';
+  const view = h.open('Page.md', `# Page\n\n${line}`);
+  view.editor.setCursor({ line: 2, ch: line.length });
+  view.editor.replaceRange(']', { line: 2, ch: line.length }, { line: 2, ch: line.length });
+  view.editor.undo();
+  assert.equal(view.editor.getValue(), `# Page\n\n${line}`, 'typing on the line itself changes nothing');
+  view.editor.setCursor({ line: 3, ch: 0 });
+  view.editor.replaceRange('\n', { line: 2, ch: line.length });
+  assert.equal(view.editor.getValue(), '# Page\n\n![[Book|-e h2]]\n');
+});
