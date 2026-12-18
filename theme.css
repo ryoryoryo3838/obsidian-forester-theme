@@ -321,17 +321,16 @@
 }
 
 /* ── Career ───────────────────────────────────────────────────────────────── */
-/* "> [!career]" draws its lists as a timeline, as miya.css does on the site:
-   a rule down the left and a ring on it for each item, with no frame or
-   title. The site also sets each item's period in a column and fills the
-   ring of an item still going on; that needs the period marked up, which
-   Obsidian does not do, so here the period stays at the start of the text. */
+/* "> [!career]" sets its lists as miya.css does on the site, like the contact
+   list there: one item per row between rules, with no bullet, frame or
+   title. The site also sets each item's period in a column of its own; that
+   needs the period marked up, which Obsidian does not do, so here the period
+   stays at the start of the row. */
 
 .callout[data-callout="career"] {
 	--callout-padding: 0;
 	--callout-border-width: 0;
 	--callout-radius: 0;
-	--career-dot: 0.7em;
 	background: none;
 	mix-blend-mode: normal;
 	color: inherit;
@@ -356,49 +355,17 @@
 }
 
 .callout[data-callout="career"] li {
-	position: relative;
-	padding: 4px 0 4px 1.6em;
+	padding: 8px 0;
 	margin-inline-start: 0;
+	border-top: 1px solid var(--forester-line);
+}
+
+.callout[data-callout="career"] li:last-child {
+	border-bottom: 1px solid var(--forester-line);
 }
 
 .callout[data-callout="career"] li > :is(.list-bullet, .list-collapse-indicator) {
 	display: none;
-}
-
-.callout[data-callout="career"] li::after {
-	content: "";
-	position: absolute;
-	left: calc(var(--career-dot) / 2 - 1px);
-	top: 0;
-	bottom: 0;
-	width: 2px;
-	background: var(--forester-line);
-}
-
-.callout[data-callout="career"] li:first-child::after {
-	top: calc(4px + 0.775em);
-}
-
-.callout[data-callout="career"] li:last-child::after {
-	bottom: calc(100% - 4px - 0.775em);
-}
-
-.callout[data-callout="career"] li:only-child::after {
-	display: none;
-}
-
-.callout[data-callout="career"] li::before {
-	content: "";
-	position: absolute;
-	z-index: 1;
-	left: 0;
-	top: calc(4px + 0.775em - var(--career-dot) / 2);
-	box-sizing: border-box;
-	width: var(--career-dot);
-	height: var(--career-dot);
-	border: 2px solid var(--forester-green);
-	border-radius: 50%;
-	background: var(--background-primary);
 }
 
 /* ── Rules, marks, media ──────────────────────────────────────────────────── */
