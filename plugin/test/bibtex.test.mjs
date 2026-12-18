@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseHTML } from "linkedom";
-import { bibtexHead, bibtexTokens, renderBibtex } from "./build/bibtex.mjs";
+import { bibtexFields, bibtexHead, bibtexTokens, renderBibtex } from "./build/bibtex.mjs";
 
 const entry = `@inproceedings{seimiya2026b,
   author = {Ryotaro Seimiya and Koichiro Watanabe},
@@ -33,11 +33,26 @@ test("renders a closed fold with the entry name and a copy button that does not 
 	assert.equal(details.hasAttribute("open"), false);
 	assert.equal(el.querySelector("summary .forester-bibtex-type").textContent, "@inproceedings");
 	assert.equal(el.querySelector("summary .forester-bibtex-key").textContent, "seimiya2026b");
-	assert.equal(el.querySelector("pre code").textContent, entry);
+	const rows = Array.from(el.querySelectorAll("dl.forester-bibtex-fields > div")).map((row) => [row.querySelector("dt").textContent, row.querySelector("dd").textContent]);
+	assert.deepEqual(rows.map((r) => r[0]), ["author", "title", "year", "note", "url"]);
+	assert.equal(el.querySelector("dd a").getAttribute("href"), "https://example.org/x.pdf#page=116");
+	const raw = document.createElement("div");
+	renderBibtex("% not an entry", raw, () => {});
+	assert.equal(raw.querySelector("pre code").textContent, "% not an entry");
 	const click = new document.defaultView.Event("click", { bubbles: true, cancelable: true });
 	el.querySelector(".forester-bibtex-copy").dispatchEvent(click);
 	await new Promise((r) => setTimeout(r, 0));
 	assert.equal(copied, entry);
 	assert.equal(click.defaultPrevented, true);
 	assert.equal(el.querySelector(".forester-bibtex-copy").textContent, "Copied");
+});
+
+test("field values read without their braces", () => {
+	assert.deepEqual(bibtexFields(entry), [
+		{ name: "author", value: "Ryotaro Seimiya and Koichiro Watanabe" },
+		{ name: "title", value: "日本語の LLM 評価" },
+		{ name: "year", value: "2026" },
+		{ name: "note", value: "ab" },
+		{ name: "url", value: "https://example.org/x.pdf#page=116" },
+	]);
 });
