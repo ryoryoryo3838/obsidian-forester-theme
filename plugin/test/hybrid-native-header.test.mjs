@@ -54,7 +54,7 @@ test('transclusions use the same native header and ht hides the complete header,
  const view=h.open('Page.md'),state=view.editor.attach(h.plugin.extensions),widgets=[];
  for(const ds of state.facet(EditorView.decorations))if(typeof ds.between==='function')ds.between(0,state.doc.length,(_from,_to,d)=>{if(d.spec.widget?.span?.kind==='embed')widgets.push(d.spec.widget);});
  const dom=widgets[0].toDOM({dispatch(){},focus(){}});await drain();
- assert.equal(dom.querySelector('header h1 .hybrid-root-taxon')?.textContent.trim(),'Claim');
+ assert.equal(dom.querySelector('header h1 .hybrid-root-taxon')?.textContent.trim(),'Claim 1','numbered where it sits in Page, as the site numbers it');
  assert.equal(dom.querySelector('header .hybrid-slug')?.textContent,'[main-id]');
  // v0.6: Forester hides a transclusion's metadata by default; `+m` shows it.
  assert.equal(dom.querySelector('header .hybrid-metadata'),null);

@@ -42,3 +42,15 @@ test('## ![[x]] is written as ![[x|h2]], keeping flags and leaving aliases and f
   assert.equal(core.headingEmbedLine('# ![[x]]'), undefined);
   assert.equal(core.headingEmbedLine('## see ![[x]]'), undefined);
 });
+
+test('an embed is numbered where it sits in the outline, as on the site', async () => {
+  const display = await import('./build/hybrid-display.mjs');
+  const target = core.parseHybrid('hybrid/X.md', '---\nforester-id: X\n---\n# X\n\nbody\n', options);
+  const resolve = () => ({ status: 'resolved', document: target, tree: target.root });
+  const number = source => display.planDisplay(parse(source), [], resolve).spans.find(s => s.kind === 'embed')?.flags.number;
+  assert.equal(number('# Root\n\n## A\n\nbody\n\n![[X|-e h2]]\n'), '2');
+  assert.equal(number('# Root\n\n## A\n\nbody\n\n![[X|-e]]\n'), '1.1');
+  assert.equal(number('# Root\n\n## A\n\n### A1\n\n![[X|h3]]\n'), '1.2');
+  const plan = display.planDisplay(parse('# Root\n\n![[X]]\n\n## A\n'), [], resolve);
+  assert.equal(plan.headings.find(h => h.title === 'A').label, '2', 'a heading after an embed counts it');
+});

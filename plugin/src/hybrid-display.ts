@@ -2,7 +2,9 @@ import { treeOccurrence, embedOccurrence, syntaxReady } from './hybrid-controlle
 import type { HybridDocument, HybridMeta, HybridResolution, HybridTree, SourceRange } from './hybrid-types';
 import { parseEmbedFlags } from './hybrid-core';
 /** Forester's transclusion flags for one embed line; the v0.6 ones default to Forester's own. */
-export interface EmbedFlags { target: string; heading: boolean; toc: boolean; numbered?: boolean; expanded?: boolean; metadata?: boolean; error?: string; }
+export interface EmbedFlags { target: string; heading: boolean; toc: boolean; numbered?: boolean; expanded?: boolean; metadata?: boolean; error?: string;
+  /** Where the embed sits in its note's outline ("2", "1.3"), as the site numbers it; set by planDisplay. */
+  number?: string; }
 export function parseEmbedLine(line: string): EmbedFlags | null {
   const m = /^\s*!\[\[([^\]\n]+)\]\]\s*(?:%%([a-z]+)%%)?\s*$/.exec(line);
   if (!m) return null;
@@ -48,7 +50,8 @@ export function foresterTokens(code:string):ForesterToken[] {
 }
 export interface OutlineEntry { title:string; number:string; target:string; children:OutlineEntry[]; sourceKey?:string; occurrenceKey?:string; }
 /** Bounded occurrence outline. `t` excludes that occurrence, not the referenced tree elsewhere. */
-export function treeOutline(doc:HybridDocument,resolve:(target:string,path?:string)=>HybridResolution,root=doc.root):OutlineEntry[]{
+/** `embedNumbers`, when given, receives the outline number of every embed in `doc`'s own source, keyed by its offset. */
+export function treeOutline(doc:HybridDocument,resolve:(target:string,path?:string)=>HybridResolution,root=doc.root,embedNumbers?:Map<number,string>):OutlineEntry[]{
   if(!syntaxReady(doc))return[];
   let budget=256;
   const caches=new Map<HybridDocument,Array<{from:number;owner:string;flags:EmbedFlags}>>();
@@ -74,6 +77,7 @@ export function treeOutline(doc:HybridDocument,resolve:(target:string,path?:stri
     for(let i=0;i<events.length;i++){
       if(budget--<=0)break;
       const e=events[i],number=[prefix,String(i+1)].filter(Boolean).join('.');
+      if(!('tree'in e)&&ownSource)embedNumbers?.set(e.from,number);
       if('tree'in e){
         const child=e.tree;
         out.push({title:child.meta.title,number,target:`${d.path}#${child.id?'^'+child.id:child.meta.title}`,...(ownSource?{sourceKey:child.key}:{}),occurrenceKey:treeOccurrence(d,child,t,occurrence),children:depth<12?walk(d,child,number,trail,depth+1,ownSource,treeOccurrence(d,child,t,occurrence)):[]});
@@ -105,7 +109,8 @@ export function planDisplay(doc: HybridDocument, selections: SourceRange[], reso
   const protectedAt = (r:SourceRange) => doc.protectedRanges.some(s => r.from < s.to && r.to > s.from);
   const numbers=new Map<string,string>();
   const collect=(entries:OutlineEntry[])=>{for(const entry of entries){if(entry.sourceKey)numbers.set(entry.sourceKey,entry.number);collect(entry.children);}};
-  collect(treeOutline(doc,resolve));
+  const embedNumbers=new Map<number,string>();
+  collect(treeOutline(doc,resolve,doc.root,embedNumbers));
   for (const tree of doc.trees) {
     if (tree.level > 1) plan.headings.push({at:tree.from,label:[tree.meta.taxon,numbers.get(tree.key)??tree.number].filter(Boolean).join(' '),title:tree.meta.title});
     for (const r of tree.metadataRanges) {
@@ -131,6 +136,8 @@ export function planDisplay(doc: HybridDocument, selections: SourceRange[], reso
     // The trailing flag comment is itself protected text. Check only the actual embed.
     const linkFrom = from + line.indexOf('![[');
     const linkTo = from + line.indexOf(']]') + 2;
+    const number = embedNumbers.get(linkFrom);
+    if (flags && number !== undefined) flags.number = number;
     if (flags && !active(r) && !protectedAt({from:linkFrom,to:linkTo})) plan.spans.push({...r,kind:'embed',target:flags.target,flags,error:flags.error});
     from += line.length+1;
   }
