@@ -733,6 +733,25 @@ function fileMatches(index: HybridIndex, file: string, fromPath: string): Hybrid
 }
 
 /** Resolve file paths/anchors before bare names; preserve duplicate heading and ID ambiguity. */
+const folderOf = (path: string): string => path.split('/').slice(0, -1).join('/');
+
+/** Tree notes (X.tree.md) by folder and lowercase name X, built once per index. */
+const treeNoteCache = new WeakMap<HybridIndex, Map<string, HybridDocument[]>>();
+function treeNotes(index: HybridIndex): Map<string, HybridDocument[]> {
+  let notes = treeNoteCache.get(index);
+  if (!notes) {
+    notes = new Map();
+    for (const document of index.documents.values()) {
+      const name = stem(document.path);
+      if (!/\.tree$/i.test(name)) continue;
+      const key = `${folderOf(document.path)}\u0000${name.slice(0, -'.tree'.length).toLowerCase()}`;
+      notes.set(key, [...(notes.get(key) ?? []), document]);
+    }
+    treeNoteCache.set(index, notes);
+  }
+  return notes;
+}
+
 export function resolveHybrid(index: HybridIndex, target: string, fromPath: string): HybridResolution {
   const hash = target.indexOf('#');
   if (hash >= 0) {
@@ -764,6 +783,14 @@ export function resolveHybrid(index: HybridIndex, target: string, fromPath: stri
   }
   if (target.includes('/') || /\.md$/i.test(target)) return resolution(index, fileMatches(index, target, fromPath).map(document => document.root), target);
   const key = target.toLowerCase();
+  // A tree note (X.tree.md, named X) beside the source wins over the
+  // forest-wide identity X: from en/aboutme.tree.md, [[research]] is
+  // en/research.tree.md whatever its identity, while from aboutme.tree.md it
+  // stays research.tree.md. So a folder of translations links among itself
+  // with the same names as the originals. Only one such neighbour settles it;
+  // otherwise the forest-wide lookup below decides, ambiguity included.
+  const neighbours = treeNotes(index).get(`${folderOf(fromPath)}\u0000${key}`) ?? [];
+  if (neighbours.length === 1) return resolution(index, [neighbours[0].root], target);
   const candidates = [...(index.ids.get(key) ?? [])];
   for (const document of index.documents.values()) {
     if ([stem(document.path), ...aliases(document)].some(name => name.toLowerCase() === key)) candidates.push(document.root);
