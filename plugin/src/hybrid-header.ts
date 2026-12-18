@@ -33,10 +33,10 @@ export function appendSlug(heading:HTMLElement,tree:HybridTree,host:HeaderHost):
   const click=(event:Event)=>{event.preventDefault();event.stopPropagation();host.open(target,tree.path);};
   a.addEventListener('click',click);host.register(()=>a.removeEventListener('click',click));heading.append(heading.ownerDocument.createTextNode(' '),a);
 }
-export function appendTaxon(heading:HTMLElement,tree:HybridTree,label:string):void {
+export function appendTaxon(heading:HTMLElement,tree:HybridTree,label:string,root=tree.level===1):void {
   if(!label)return;
-  const span=heading.ownerDocument.createElement('span');span.className='hybrid-taxon-number'+(tree.level===1?' hybrid-root-taxon':'');
-  span.setAttribute('data-hybrid-badge',tree.key);span.textContent=label+(tree.level===1?'':' ');heading.prepend(span);
+  const span=heading.ownerDocument.createElement('span');span.className='hybrid-taxon-number'+(root?' hybrid-root-taxon':'');
+  span.setAttribute('data-hybrid-badge',tree.key);span.textContent=label+(root?'':' ');heading.prepend(span);
 }
 /** Frontmatter keys shown on the meta line, in the order Forester's metadata.xsl emits them. */
 const META_LINE=['position','institution','venue','source','doi','orcid','external','slides','video'] as const;
@@ -63,8 +63,10 @@ export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTM
   }
   return list.childElementCount?el:null;
 }
-export function renderTreeHeader(dom:Document,tree:HybridTree,label:string,host:HeaderHost,showMetadata=true):HTMLElement {
+/** `placed`: an embed that sits in a note's outline is headed like that note's sections (h2, number inline), whatever its own level. */
+export function renderTreeHeader(dom:Document,tree:HybridTree,label:string,host:HeaderHost,showMetadata=true,placed=false):HTMLElement {
   const header=dom.createElement('header');header.className='hybrid-tree-header';
-  const heading=dom.createElement(tree.level===1?'h1':'h2');heading.textContent=tree.meta.title;appendTaxon(heading,tree,label);appendSlug(heading,tree,host);header.append(heading);
+  const root=tree.level===1&&!placed;
+  const heading=dom.createElement(root?'h1':'h2');heading.textContent=tree.meta.title;appendTaxon(heading,tree,label,root);appendSlug(heading,tree,host);header.append(heading);
   const metadata=showMetadata?renderMetadata(dom,tree,host):null;if(metadata)header.append(metadata);return header;
 }

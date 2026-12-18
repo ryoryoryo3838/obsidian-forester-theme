@@ -1327,7 +1327,7 @@ export class HybridController {
     // Forester's transclusion defaults: numbered and expanded, metadata hidden (`+m` shows it).
     if (flags.heading) {
       const label = [tree.meta.taxon, flags.numbered === false ? '' : flags.number ?? tree.number].filter(Boolean).join(' ');
-      const header = renderTreeHeader(el.ownerDocument, tree, label, this.headerHost(component, index), flags.metadata === true);
+      const header = renderTreeHeader(el.ownerDocument, tree, label, this.headerHost(component, index), flags.metadata === true, flags.number !== undefined);
       this.bindTreeRoute(header, tree, component); el.append(header);
     }
     const body = el.ownerDocument.createElement('div'); body.className = 'hybrid-tree-body'; el.append(body);
