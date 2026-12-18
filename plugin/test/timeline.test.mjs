@@ -38,3 +38,14 @@ test("runs once per item", () => {
 	assert.equal(root.querySelectorAll(".timeline-title .taxon").length, 2);
 	assert.equal(root.querySelectorAll(".timeline-year").length, 1);
 });
+
+test("a month alone", () => {
+	const { document } = parseHTML(
+		'<div><div class="callout" data-callout="timeline"><ul><li>2026<ul><li>2026-03 卒業 · 筑波大学</li></ul></li></ul></div></div>',
+	);
+	const root = document.querySelector("div");
+	markTimeline(root);
+	assert.equal(root.querySelector(".timeline-title .taxon").textContent, "3月.");
+	assert.equal(root.querySelector("time").getAttribute("datetime"), "2026-03");
+	assert.equal(root.querySelector(".timeline-venue").textContent, "筑波大学");
+});

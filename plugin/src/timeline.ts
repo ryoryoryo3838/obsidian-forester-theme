@@ -8,13 +8,13 @@
  *
  * set the way Forester sets tree headings. The year item reads "2026."
  * (.timeline-year > .taxon); an item that opens with a day reads
- * "12月11日. title" (.timeline-title, the day in .taxon around a <time>),
+ * "12月11日. title" (or, opening with a month, 2026-03, "3月. title") (.timeline-title, the day in .taxon around a <time>),
  * with what follows its last " · " on a line below (.timeline-meta >
  * .timeline-venue), as the site's decorate.py writes them.
  */
 
 const YEAR = /^\s*(\d{4})\s*$/;
-const DAY = /^\s*(\d{4})-(\d{2})-(\d{2})\s+/;
+const DAY = /^\s*(\d{4})-(\d{2})(?:-(\d{2}))?\s+/;
 const VENUE = /\s+·\s+([^·]*?)\s*$/;
 /** Obsidian's own markers inside a list item, which stay where they are. */
 const MARKERS = ["list-bullet", "list-collapse-indicator"];
@@ -62,8 +62,8 @@ function markItem(item: HTMLElement): void {
 	const taxon = title.appendChild(doc.createElement("span"));
 	taxon.className = "taxon";
 	const time = taxon.appendChild(doc.createElement("time"));
-	time.setAttribute("datetime", `${y}-${m}-${d}`);
-	time.textContent = `${Number(m)}月${Number(d)}日`;
+	time.setAttribute("datetime", d ? `${y}-${m}-${d}` : `${y}-${m}`);
+	time.textContent = d ? `${Number(m)}月${Number(d)}日` : `${Number(m)}月`;
 	taxon.appendChild(doc.createTextNode("."));
 	title.appendChild(doc.createTextNode(" "));
 	first.textContent = text.slice(day[0].length);
