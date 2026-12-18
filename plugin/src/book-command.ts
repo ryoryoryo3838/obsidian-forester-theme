@@ -160,6 +160,14 @@ export class BookSearchModal extends SuggestModal<BookHit> {
   onChooseSuggestion(hit: BookHit): void { this.choose(hit.isbn); }
 }
 
+/** The ISBN in the open note's front matter (`isbn`, number or string, "ISBN 978-…" too), if any. */
+export function activeIsbn(app: App): { file: TFile; isbn: string } | undefined {
+  const file = app.workspace.getActiveFile();
+  if (!file || file.extension !== 'md') return undefined;
+  const isbn = normalizeIsbn(String(app.metadataCache.getFileCache(file)?.frontmatter?.isbn ?? ''));
+  return isbn ? { file, isbn } : undefined;
+}
+
 /** The command: the note's own isbn when it has one, otherwise a search. */
 export function fillActiveBookNote(app: App): void {
   const file = app.workspace.getActiveFile();

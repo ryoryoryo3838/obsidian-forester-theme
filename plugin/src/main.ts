@@ -26,7 +26,7 @@ import {
 	type TargetRange,
 } from "./forest";
 import { buildHeader, buildSlug, buildTaxonSpan, buildMetadata } from "./render";
-import { BookModal, fillActiveBookNote, setCoverFromImage } from "./book-command";
+import { BookModal, activeIsbn, fillActiveBookNote, setCoverFromImage } from "./book-command";
 import { taxonWithNumber } from "./forest";
 import {
 	anchorNamedSubtrees,
@@ -126,7 +126,11 @@ export default class ForesterPlugin extends Plugin {
 		this.addCommand({
 			id: "create-book-note",
 			name: "Create book note from ISBN",
-			callback: () => new BookModal(this.app, () => this.settings.bookFolder?.trim() || "PUBLIC/books", () => this.hybridController?.takenIds() ?? []).open(),
+			// The open note already names its book (an isbn in its front matter):
+			// fetch that book's record into it rather than ask for an ISBN.
+			callback: () => activeIsbn(this.app)
+				? fillActiveBookNote(this.app)
+				: new BookModal(this.app, () => this.settings.bookFolder?.trim() || "PUBLIC/books", () => this.hybridController?.takenIds() ?? []).open(),
 		});
 		// The open note's empty book fields, from its isbn or a title search.
 		this.addCommand({

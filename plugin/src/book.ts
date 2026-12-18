@@ -16,7 +16,7 @@ export class Failure extends Error{constructor(readonly code:string){super(code)
 
 /** ISBN-10/13 with checksum; returns ISBN-13 digits or undefined. */
 export function normalizeIsbn(input:string):string|undefined{
- const s=input.replace(/[-\s]/g,'').toUpperCase();
+ const s=input.trim().replace(/^ISBN(?:-?1[03])?:?/i,'').replace(/[-\s]/g,'').toUpperCase();
  if(/^\d{13}$/.test(s)){
   const sum=[...s].reduce((a,c,i)=>a+Number(c)*(i%2?3:1),0);
   return sum%10===0&&/^97[89]/.test(s)?s:undefined;

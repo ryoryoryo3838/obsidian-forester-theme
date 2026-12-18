@@ -55,6 +55,9 @@ async function run(argv, routes, random) {
 
 test('ISBN normalization validates checksums and converts ISBN-10', () => {
   assert.equal(normalizeIsbn('978-4-06-277681-3'), ISBN);
+  assert.equal(normalizeIsbn('ISBN 978-4-06-277681-3'), ISBN);
+  assert.equal(normalizeIsbn('ISBN-13: 9784062776813'), ISBN);
+  assert.equal(normalizeIsbn(String(9784062776813)), ISBN);
   assert.equal(normalizeIsbn('4062776812'), ISBN);
   assert.equal(normalizeIsbn('0-8044-2957-X'), '9780804429573');
   assert.equal(normalizeIsbn('9784062776814'), undefined);
