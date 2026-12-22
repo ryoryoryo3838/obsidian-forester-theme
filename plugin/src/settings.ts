@@ -12,6 +12,8 @@ export interface ForesterSettings {
   siteUrl: string;
   /** Where "Create book note from ISBN" puts book notes (their covers go in its _assets). */
   bookFolder: string;
+  /** Where "Create record note" puts record notes (their sleeves go in its _assets). */
+  recordFolder?: string;
   /** Where a book's authors get their pages (taxon Person). */
   personFolder?: string;
   /** Also show context, references, backlinks and related at the end of the note; the Forester sidebar always has them. */
@@ -104,6 +106,13 @@ export class ForesterSettingTab extends PluginSettingTab {
       .setDesc('“Create book note from ISBN” makes the note here and saves its cover in _assets inside it.')
       .addText(text => text.setPlaceholder('PUBLIC/books').setValue(this.plugin.settings.bookFolder ?? '').onChange(async value => {
         this.plugin.settings.bookFolder = value.trim();
+        await this.plugin.saveSettings();
+      }));
+    new Setting(containerEl)
+      .setName('Record notes folder')
+      .setDesc('“Create record note” makes the note here and saves its sleeve in _assets inside it.')
+      .addText(text => text.setPlaceholder('PUBLIC/records').setValue(this.plugin.settings.recordFolder ?? '').onChange(async value => {
+        this.plugin.settings.recordFolder = value.trim();
         await this.plugin.saveSettings();
       }));
     new Setting(containerEl)

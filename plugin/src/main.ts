@@ -27,6 +27,7 @@ import {
 } from "./forest";
 import { buildHeader, buildSlug, buildTaxonSpan, buildMetadata } from "./render";
 import { BookModal, activeIsbn, fillActiveBookNote, openOnAmazon, setCoverFromClipboard, setCoverFromImage } from "./book-command";
+import { fillActiveRecordNote, newRecordNote, refetchSleeve } from "./record-command";
 import { taxonWithNumber } from "./forest";
 import {
 	anchorNamedSubtrees,
@@ -155,6 +156,22 @@ export default class ForesterPlugin extends Plugin {
 			id: "open-book-on-amazon",
 			name: "Open book on Amazon",
 			callback: () => openOnAmazon(this.app),
+		});
+		// A record note from MusicBrainz, its sleeve from the Cover Art Archive.
+		this.addCommand({
+			id: "create-record-note",
+			name: "Create record note (MusicBrainz search)",
+			callback: () => newRecordNote(this.app, this.settings.recordFolder?.trim() || "PUBLIC/records", () => this.hybridController?.takenIds() ?? []),
+		});
+		this.addCommand({
+			id: "fill-record-note",
+			name: "Fill record note (MusicBrainz search)",
+			callback: () => fillActiveRecordNote(this.app),
+		});
+		this.addCommand({
+			id: "refetch-record-sleeve",
+			name: "Fetch record sleeve again",
+			callback: () => refetchSleeve(this.app),
 		});
 
 		// "> [!career]": the period of each item in a column, as on the site.

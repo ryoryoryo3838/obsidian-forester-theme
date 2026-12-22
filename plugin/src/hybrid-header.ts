@@ -6,7 +6,7 @@ export interface HeaderHost {
   register(cleanup:()=>void):void;
   /** A vault image's resource URL, for a book note's cover. */
   image?(target:string,path:string):string|undefined;
-  /** Every book note (taxon Book) of the vault, for a bookshelf (taxon Books). */
+  /** Every book and record note (taxon Book, Record) of the vault, for their shelves (taxon Books, Records). */
   books?():HybridTree[];
   /** Every tree of the vault (nested ones too), for authors' pages and their works. */
   trees?():HybridTree[];
@@ -50,9 +50,11 @@ const META_LINE=['position','institution','venue','source','doi','orcid','extern
 const META_HREF:Partial<Record<typeof META_LINE[number],(value:string)=>[string,string]>>={
   doi:v=>['https://www.doi.org/'+v,v],orcid:v=>['https://orcid.org/'+v,v],external:v=>[v,v],slides:v=>[v,'Slides'],video:v=>[v,'Video'],
 };
-const isBook=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='book';
+const isRecord=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='record';
+/** A note that opens with a bibliographic record: a book or a music record. */
+const isBook=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='book'||isRecord(tree);
 /** NDL Search and the like read better by name than by URL. */
-const RECORD_HOSTS:Record<string,string>={'ndlsearch.ndl.go.jp':'NDLサーチ','ci.nii.ac.jp':'CiNii Books','www.hanmoto.com':'版元ドットコム'};
+const RECORD_HOSTS:Record<string,string>={'musicbrainz.org':'MusicBrainz','ndlsearch.ndl.go.jp':'NDLサーチ','ci.nii.ac.jp':'CiNii Books','www.hanmoto.com':'版元ドットコム'};
 const isPerson=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='person';
 const nameKey=(s:string)=>s.normalize('NFC').replace(/\s+/g,'').toLowerCase();
 const fileName=(path:string)=>path.split('/').pop()!.replace(/\.md$/i,'');
@@ -107,13 +109,14 @@ function renderWorks(dom:Document,person:HybridTree,host:HeaderHost):HTMLElement
  * A book note (taxon Book) opens with its record, as on the site: the cover
  * (`cover: "[[x.jpg]]"`) beside the authors, publisher, year, ISBN and
  * catalogue record, one field per row. venue and external leave the meta line.
+ * A record note (taxon Record) has its sleeve, artists, label and year.
  */
 function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
-  const p=tree.meta.properties??{},rows:[string,string|HTMLElement][]=[];
-  if(tree.meta.citationAuthors.length)rows.push(['著者',authorLinks(dom,tree.meta.citationAuthors,host,tree.path)]);
-  if(p.venue?.length)rows.push(['出版',p.venue.join(', ')]);
-  if(tree.meta.publicationYear)rows.push(['出版年',tree.meta.publicationYear]);
-  if(p.isbn?.length)rows.push(['ISBN',p.isbn[0]]);
+  const p=tree.meta.properties??{},rows:[string,string|HTMLElement][]=[],music=isRecord(tree);
+  if(tree.meta.citationAuthors.length)rows.push([music?'アーティスト':'著者',authorLinks(dom,tree.meta.citationAuthors,host,tree.path)]);
+  if(p.venue?.length)rows.push([music?'レーベル':'出版',p.venue.join(', ')]);
+  if(tree.meta.publicationYear)rows.push([music?'発売年':'出版年',tree.meta.publicationYear]);
+  if(p.isbn?.length&&!music)rows.push(['ISBN',p.isbn[0]]);
   const url=p.external?.[0];
   if(url){const a=dom.createElement('a');a.className='external-link';a.href=url;a.target='_blank';a.rel='noopener';
     let host='';try{host=new URL(url).host;}catch{/* shown as written */}
@@ -121,7 +124,7 @@ function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElem
   const coverValue=p.cover?.[0]?.trim(),target=coverValue?(/^\[\[([^\]|#\r\n]+)/.exec(coverValue)?.[1]??coverValue).trim():undefined;
   const src=target?host.image?.(target,tree.path):undefined;
   if(!rows.length&&!src)return null;
-  const record=dom.createElement('div');record.className='book-record';
+  const record=dom.createElement('div');record.className='book-record'+(music?' is-music':'');
   if(src){const img=dom.createElement('img');img.className='book-cover';img.src=src;img.alt='';record.append(img);}
   if(rows.length){const list=dom.createElement('ul');list.className='book-fields';
     for(const [field,value] of rows){const li=dom.createElement('li'),name=dom.createElement('span'),text=dom.createElement('span');
@@ -129,7 +132,8 @@ function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElem
     record.append(list);}
   return record;
 }
-const isBookshelf=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='books';
+const isRecordShelf=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='records';
+const isBookshelf=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='books'||isRecordShelf(tree);
 const SHELF_VIEW='forester-bookshelf-view';
 const coverTarget=(tree:HybridTree)=>{const value=tree.meta.properties?.cover?.[0]?.trim();return value?(/^\[\[([^\]|#\r\n]+)/.exec(value)?.[1]??value).trim():undefined;};
 /** The spine's height and width steps, from the note, so a book keeps its own. */
@@ -138,18 +142,21 @@ function spineSteps(key:string):[number,number]{let h=2166136261;for(const c of 
  * A bookshelf (taxon Books) lists every book note under its heading, as on
  * the site: the most recently made first, as covers standing on a shelf or as
  * spines, switched with [ 表紙 / 背表紙 ] (the choice is kept). A book with no
- * cover stands as its spine in the covers view too.
+ * cover stands as its spine in the covers view too. A record shelf (taxon
+ * Records) is the same for the record notes, with square sleeves and
+ * [ ジャケット / 背 ].
  */
-function renderBookshelf(dom:Document,host:HeaderHost):HTMLElement|null {
-  const books=[...(host.books?.()??[])].sort((a,b)=>a.meta.title.localeCompare(b.meta.title))
+function renderBookshelf(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
+  const music=isRecordShelf(tree);
+  const books=(host.books?.()??[]).filter(note=>isRecord(note)===music).sort((a,b)=>a.meta.title.localeCompare(b.meta.title))
     .sort((a,b)=>{const da=[...a.meta.dates].sort().pop()??'',db=[...b.meta.dates].sort().pop()??'';return da<db?1:da>db?-1:0;});
   if(!books.length)return null;
-  const shelf=dom.createElement('div');shelf.className='bookshelf is-switchable';
+  const shelf=dom.createElement('div');shelf.className='bookshelf is-switchable'+(music?' is-music':'');
   const views=dom.createElement('div');views.className='bookshelf-views';views.setAttribute('role','group');views.setAttribute('aria-label','表示');
   const buttons:HTMLButtonElement[]=[];
   const show=(view:string)=>{shelf.dataset.view=view;for(const b of buttons)b.setAttribute('aria-pressed',String(b.dataset.view===view));};
   views.append(dom.createTextNode('[ '));
-  for(const [view,label] of [['covers','表紙'],['spines','背表紙']] as const){
+  for(const [view,label] of [['covers',music?'ジャケット':'表紙'],['spines',music?'背':'背表紙']] as const){
     if(buttons.length)views.append(dom.createTextNode(' / '));
     const b=dom.createElement('button');b.type='button';b.dataset.view=view;b.textContent=label;buttons.push(b);views.append(b);
     const click=(event:Event)=>{event.preventDefault();event.stopPropagation();show(view);try{dom.defaultView?.localStorage.setItem(SHELF_VIEW,view);}catch{/* not kept */}};
@@ -198,7 +205,7 @@ export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTM
   }
   if(!list.childElementCount)list.remove();
   const record=book?renderBookRecord(dom,tree,host):null;if(record)el.append(record);
-  const shelf=isBookshelf(tree)?renderBookshelf(dom,host):null;if(shelf)el.append(shelf);
+  const shelf=isBookshelf(tree)?renderBookshelf(dom,tree,host):null;if(shelf)el.append(shelf);
   const works=isPerson(tree)?renderWorks(dom,tree,host):null;if(works)el.append(works);
   return el.childElementCount?el:null;
 }

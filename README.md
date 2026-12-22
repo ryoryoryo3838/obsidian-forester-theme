@@ -138,6 +138,24 @@ cover: "[[9784003368916.jpg]]"    # 書影
 
 本文は読書メモだけで構いません。taxon が Book のノートは見出しと日付の下に、書影と書誌欄（著者・出版・出版年・ISBN・書誌リンク）を並べます。サイトでも同じです。書影は openBD、なければ Google Books のサムネイルを探し、baseline JPEG に変換して保存します（書影の権利は各版元にあります。openBD 以外は掲載可否を自分で判断してください）。どちらにもないときは手で入れます。**Open book on Amazon** でノートの ISBN の Amazon.co.jp のページをブラウザで開き、書影を右クリックでコピーして、**Set book cover from clipboard** を実行すると、JPEG に変換して `_assets/<ISBN>.jpg` に保存し `cover` に入れます（Amazon からの自動取得はしません。画像の権利は版元にあり、サイトへの掲載は自己判断です）。保存済みの画像（PNG・WebP なども可）なら **Set book cover from image** で選べます。公開できる書影は公開範囲内の JPEG だけで、それ以外は公開時に `unvetted-asset` で止まります。
 
+### レコードのノート（taxon: Record）
+
+コマンド **Create record note (MusicBrainz search)** で題やアーティスト名を検索して盤を選ぶと、MusicBrainz から題・アーティスト・レーベル・発売年を、Cover Art Archive からジャケット画像を取り、設定の Record notes folder（既定 `PUBLIC/records`）にノートを作ります。レーベルは、いちばん古い公式盤のものです。検索欄には MusicBrainz の release-group のアドレスも貼れます。
+
+```yaml
+taxon: Record
+dates: 2026-12-22                 # ノートを作った日
+citation-authors: [アーティスト]
+venue: レーベル
+publication-year: "1971"
+external: https://musicbrainz.org/release-group/...
+cover: "[[<release-group の id>.jpg]]"
+```
+
+本文には、すすめる理由を書きます。**Fill record note (MusicBrainz search)** は開いているノートの空いている項目だけを埋め、**Fetch record sleeve again** はジャケット画像を取り直します。画像がない盤には、**Set book cover from image** か **Set book cover from clipboard** で手元の画像を付けられます。
+
+`taxon: Records` のノートは、レコードのノートをすべて並べる棚になります（`[ ジャケット / 背 ]`）。画像のない盤は、題とアーティスト名を書いた無地のジャケットです。サイトでは、本文に何も書いていない盤の画像は出ません。Obsidian の中では出ます。ジャケット画像の権利はアーティストやレーベルにあり、Cover Art Archive は利用を許諾していません。掲載できるかは自分で判断してください。
+
 ## 非公開と部分公開
 
 公開は既定でfalse。設定の **Public folders** は表示／解析の対象とは独立です。意図して公開する資料だけを配置してください。
