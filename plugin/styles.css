@@ -605,6 +605,102 @@ body.forester-hide-slugs a.slug {
 	display: block;
 	color: var(--forester-ink-muted, var(--text-muted));
 }
+/* ── Sitemap ──────────────────────────────────────────────────────────────── */
+/* "> [!sitemap]", the pages of the site under their subjects, as miya.css sets
+   it on the site: a nested bullet list drawn as a tree. The top items stand
+   between rules, what is under an item hangs on a 1px line with a branch to
+   each; subjects are bold, their class marks ink-muted, pages plain links. */
+
+.callout[data-callout="sitemap"] {
+	--callout-padding: 0;
+	--callout-border-width: 0;
+	--callout-radius: 0;
+	background: none;
+	mix-blend-mode: normal;
+	color: inherit;
+}
+
+.callout[data-callout="sitemap"] > .callout-title {
+	display: none;
+}
+
+.callout[data-callout="sitemap"] > .callout-content {
+	padding: 0;
+}
+
+.callout[data-callout="sitemap"] ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.callout[data-callout="sitemap"] li > :is(.list-bullet, .list-collapse-indicator),
+.callout[data-callout="sitemap"] ul::before {
+	display: none;
+}
+
+.callout[data-callout="sitemap"] li {
+	position: relative;
+	margin: 0;
+	padding: 0;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.callout[data-callout="sitemap"] li p {
+	margin: 0;
+}
+
+.callout[data-callout="sitemap"] li a {
+	font-weight: 400;
+}
+
+.callout[data-callout="sitemap"] li code {
+	margin-inline-start: 0.25em;
+	padding: 0;
+	background: none;
+	color: var(--forester-ink-muted, var(--text-muted));
+	font-size: inherit;
+	font-weight: 400;
+}
+
+.callout[data-callout="sitemap"] .callout-content > ul > li {
+	padding: 12px 0;
+	border-top: 1px solid var(--forester-line, var(--background-modifier-border));
+}
+
+.callout[data-callout="sitemap"] .callout-content > ul > li:last-child {
+	border-bottom: 1px solid var(--forester-line, var(--background-modifier-border));
+}
+
+.callout[data-callout="sitemap"] ul ul {
+	padding-inline-start: 1.6em;
+}
+
+.callout[data-callout="sitemap"] ul ul > li {
+	padding-top: 4px;
+}
+
+.callout[data-callout="sitemap"] ul ul > li::before {
+	content: "";
+	position: absolute;
+	left: -1.1em;
+	top: 0;
+	width: 0.8em;
+	height: calc(4px + 0.8em);
+	border-left: 1px solid var(--forester-line-strong, var(--text-faint));
+	border-bottom: 1px solid var(--forester-line-strong, var(--text-faint));
+}
+
+.callout[data-callout="sitemap"] ul ul > li:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	left: -1.1em;
+	top: 0;
+	bottom: 0;
+	border-left: 1px solid var(--forester-line-strong, var(--text-faint));
+}
+
 /* A book note (taxon Book) opens with its record under the meta line, as on the site:
    the cover in a 1px frame beside the fields, one per row between rules. */
 .hybrid-metadata:has(.book-record) { container-type: inline-size; }
