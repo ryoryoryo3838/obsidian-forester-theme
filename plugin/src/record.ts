@@ -9,7 +9,8 @@ export interface RecordDeps{fetch:Fetch;wait(ms:number):Promise<void>;}
 export interface RecordHit{id:string;title:string;artist:string;kind:string;year:string;}
 export interface MusicRecord{id:string;title:string;artists:string[];year?:string;label?:string;}
 
-export const RECORD_USER_AGENT='forester-hybrid-records/1.0';
+/** MusicBrainz asks that a client name an address where its maintainers can be reached. */
+export const RECORD_USER_AGENT='forester-hybrid-records/1.0 ( https://github.com/ryoryoryo3838/obsidian-forester-theme )';
 const API='https://musicbrainz.org/ws/2/';
 const UUID=/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/;
 /** MusicBrainz allows one request per second from an address. */
