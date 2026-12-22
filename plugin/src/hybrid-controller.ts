@@ -1417,9 +1417,9 @@ export class HybridController {
     return [...index.documents.values()].filter(doc => doc.enabled).flatMap(doc => doc.trees);
   }
 
-  /** Every note of taxon Book, for a bookshelf (taxon Books). */
+  /** Every note of taxon Book or Record, for their shelves (taxon Books, Records). */
   private bookTrees(index: HybridIndex): HybridTree[] {
-    return [...index.documents.values()].filter(doc => doc.enabled && doc.root.meta.taxon?.trim().toLowerCase() === 'book').map(doc => doc.root);
+    return [...index.documents.values()].filter(doc => doc.enabled && /^(?:book|record)$/i.test(doc.root.meta.taxon?.trim() ?? '')).map(doc => doc.root);
   }
 
   private headerHeadings(el: HTMLElement): HTMLElement[] {

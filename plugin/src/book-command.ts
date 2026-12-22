@@ -5,7 +5,7 @@ import { citationAuthorName } from './citation-author';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
 
 /** Obsidian's requestUrl as the fetch the book lookup takes (no CORS in the app). */
-const obsidianFetch: Fetch = async (url, init) => {
+export const obsidianFetch: Fetch = async (url, init) => {
   const response = await requestUrl({ url, headers: { 'User-Agent': USER_AGENT, ...init?.headers }, throw: false });
   return { ok: response.status >= 200 && response.status < 300, status: response.status,
     text: async () => response.text, arrayBuffer: async () => response.arrayBuffer };
@@ -21,7 +21,7 @@ const MESSAGES: Record<string, string> = {
   'unsafe-folder': '保存先フォルダを作れません。',
 };
 
-async function folder(app: App, path: string): Promise<void> {
+export async function folder(app: App, path: string): Promise<void> {
   const existing = app.vault.getAbstractFileByPath(path);
   if (existing instanceof TFolder) return;
   if (existing) throw new Failure('unsafe-folder');
@@ -77,7 +77,7 @@ export async function ensurePeople(app: App, names: string[], root: string, take
 
 const authorNames = (value: unknown): string[] => (Array.isArray(value) ? value : [value]).filter((v): v is string => typeof v === 'string');
 
-const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const today = (): string => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /**
  * Any image the app can decode (JPEG, PNG, WebP, GIF, AVIF, progressive or
@@ -99,7 +99,7 @@ export async function toPublicJpeg(bytes: ArrayBuffer): Promise<Uint8Array | und
   } catch { return undefined; }
 }
 
-async function writeCover(app: App, dir: string, name: string, bytes: Uint8Array, replace = false): Promise<string> {
+export async function writeCover(app: App, dir: string, name: string, bytes: Uint8Array, replace = false): Promise<string> {
   await folder(app, dir); await folder(app, `${dir}/_assets`);
   const path = normalizePath(`${dir}/_assets/${name}`), existing = app.vault.getAbstractFileByPath(path);
   const data = bytes.slice().buffer;

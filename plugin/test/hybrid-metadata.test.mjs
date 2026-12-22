@@ -326,6 +326,18 @@ test('a bookshelf (taxon Books) lists every book note, newest first, as covers o
   assert.equal(shelfEl.dataset.view, 'spines');
   books[1].querySelector('a').dispatchEvent(new document.defaultView.Event('click'));
   assert.deepEqual(opened, ['hybrid/A.md']);
+  // A record shelf (taxon Records) holds the record notes, and the bookshelf leaves them out.
+  const album = core.parseHybrid('hybrid/C.md', '---\ntitle: 盤\ntaxon: Record\ncitation-authors: [丁]\nvenue: 某レーベル\npublication-year: "1971"\nexternal: https://musicbrainz.org/release-group/x\n---\n', options).root;
+  const records = core.parseHybrid('hybrid/Records.md', '---\ntitle: レコード棚\ntaxon: Records\n---\n', options).root;
+  const both = { ...host, books: () => [older, album, newer] };
+  const titles = tree => [...renderMetadata(document, tree, both).querySelectorAll('.shelf-title')].map(e => e.textContent);
+  assert.deepEqual(titles(shelf), ['新しい本', '古い本']);
+  assert.deepEqual(titles(records), ['盤']);
+  const rack = renderMetadata(document, records, both).querySelector('.bookshelf');
+  assert.ok(rack.classList.contains('is-music'));
+  assert.equal(rack.querySelector('.bookshelf-views').textContent, '[ ジャケット / 背 ]');
+  assert.deepEqual([...renderMetadata(document, album, both).querySelectorAll('.book-record.is-music .book-fields li')].map(li => [...li.children].map(e => e.textContent)),
+    [['アーティスト', '丁'], ['レーベル', '某レーベル'], ['発売年', '1971'], ['書誌', 'MusicBrainz']]);
   // No book notes: no shelf.
   assert.equal(renderMetadata(document, shelf, { ...host, books: () => [] })?.querySelector('.bookshelf') ?? null, null);
 });

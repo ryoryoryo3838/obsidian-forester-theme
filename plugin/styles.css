@@ -758,6 +758,41 @@ body.forester-hide-slugs a.slug {
   .hybrid-metadata .shelf-caption { padding-inline: 8px; }
   .hybrid-metadata .bookshelf[data-view="spines"] .shelf-spine { height: calc(14rem + var(--spine-h, 0) * .4rem); width: calc(2.2rem + var(--spine-w, 0) * .15rem); font-size: 14px; }
 }
+/* A record shelf (taxon Records, .is-music) is the same shelf with square
+   sleeves, larger than covers and all of one height. A record with no picture
+   is a blank sleeve that carries its title and artists, in place of the
+   caption; spines are thin and level, as records stand. As on the site. */
+.hybrid-metadata .is-music.bookshelf[data-view="covers"] .bookshelf-books { grid-template-columns: repeat(auto-fill, minmax(min(11rem, 100%), 1fr)); }
+.hybrid-metadata .is-music.bookshelf[data-view="covers"] .shelf-stand { box-sizing: content-box; height: auto; aspect-ratio: 1; }
+.hybrid-metadata .is-music .shelf-cover { width: 100%; box-sizing: border-box; }
+.hybrid-metadata .is-music.bookshelf[data-view="covers"] .shelf-spine {
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  writing-mode: horizontal-tb;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hybrid-metadata .is-music.bookshelf[data-view="covers"] .shelf-spine-author { display: block; }
+.hybrid-metadata .is-music.bookshelf[data-view="covers"] .shelf-book:not(.has-cover) .shelf-caption { display: none; }
+.hybrid-metadata .is-music .shelf-spine-author { max-height: 50%; }
+.hybrid-metadata .is-music.bookshelf[data-view="spines"] .shelf-spine {
+  height: 18rem;
+  width: calc(1.75rem + var(--spine-w, 0) * .1rem);
+  padding-block: 12px;
+  align-items: center;
+  font-size: 14px;
+}
+.hybrid-metadata .book-record.is-music { grid-template-columns: 12rem minmax(0, 1fr); }
+.hybrid-metadata .book-record.is-music:not(:has(.book-cover)) { grid-template-columns: minmax(0, 1fr); }
+.hybrid-metadata .is-music .book-fields li { grid-template-columns: 7em minmax(0, 1fr); }
+@container (max-width: 30rem) {
+  .hybrid-metadata .is-music.bookshelf[data-view="covers"] .bookshelf-books { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hybrid-metadata .is-music.bookshelf[data-view="spines"] .shelf-spine { height: 17rem; }
+  .hybrid-metadata .book-record.is-music { grid-template-columns: minmax(0, 1fr); }
+  .hybrid-metadata .is-music .book-cover { max-width: 14rem; }
+}
 /* An author's page (taxon Person) lists their works under the meta line, as on the site:
    one per row between rules, the year in a muted column, the title a link and the venue. */
 .hybrid-metadata .person-works { margin: 16px 0 24px; font-size: 16px; }
