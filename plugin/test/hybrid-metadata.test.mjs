@@ -387,3 +387,18 @@ test('a citation author written as [[link]] is published as the name and links t
   assert.deepEqual(opened, ['hybrid/people/森博嗣.md']);
   assert.deepEqual([...renderMetadata(document, person, host).querySelectorAll('.person-works-list li')].map(li => li.textContent), ['2013本']);
 });
+
+test('a spine takes its ground from the cover edge and its type from the colour that stands out', async () => {
+  const { outputFiles: [out] } = await build({ entryPoints: [fileURLToPath(new URL('../src/spine.ts', import.meta.url))], bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'warning' });
+  const { coverColors, spineLabel } = await import(`data:text/javascript;base64,${Buffer.from(out.text).toString('base64')}`);
+  const w = 40, h = 60, data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, title = x > 25 && x < 32 && y > 5 && y < 40, art = x > 5 && x < 20 && y > 30 && y < 55;
+    const c = title ? [220, 30, 50] : art ? [90, 90, 90] : [240, 240, 236];
+    data.set([...c, 255], i);
+  }
+  assert.deepEqual(coverColors(data, w, h), { bg: '#f0f0ec', ink: '#dc1e32' });
+  assert.equal(spineLabel('講談社文庫'), 'kodansha-bunko');
+  assert.equal(spineLabel('電撃 文庫'), 'dengeki-bunko');
+  assert.equal(spineLabel('新潮文庫'), undefined);
+});

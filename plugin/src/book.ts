@@ -6,8 +6,10 @@
  */
 export type Fetch=(url:string,init?:{headers?:Record<string,string>;signal?:AbortSignal})=>Promise<{ok:boolean;status:number;text():Promise<string>;arrayBuffer():Promise<ArrayBuffer>}>;
 export interface BookDeps{fetch:Fetch;}
-export interface Book{isbn:string;title?:string;authors:string[];year?:string;publisher?:string;external?:string;cover?:string;sources:string[];}
-export interface NdlItem{isbns:string[];title?:string;volume?:string;creators:string[];publisher?:string;issued?:string;link?:string;}
+export interface Book{isbn:string;title?:string;authors:string[];year?:string;publisher?:string;external?:string;cover?:string;sources:string[];
+ /** The label (叢書名, e.g. 講談社文庫) and its call number on the spine (e.g. も28-37), from NDL's series title. */
+ series?:string;callNumber?:string;}
+export interface NdlItem{isbns:string[];title?:string;volume?:string;creators:string[];publisher?:string;issued?:string;link?:string;seriesTitle?:string;}
 
 export const USER_AGENT='forester-hybrid-fetch-book/1.0 (+personal Obsidian book notes; contact via repository)';
 const OPENBD='https://api.openbd.jp/v1/get?isbn=',NDL='https://ndlsearch.ndl.go.jp/api/opensearch';
@@ -45,6 +47,7 @@ export function parseNdl(xml:string):NdlItem[]{
    isbns:tags(x,'dc:identifier',/dcndl:ISBN(13)?"/).map(normalizeIsbn).filter((v):v is string=>!!v),
    title:tags(x,'dc:title')[0],volume:tags(x,'dcndl:volume')[0],creators:tags(x,'dc:creator'),
    publisher:tags(x,'dc:publisher')[0],issued:tags(x,'dcterms:issued')[0]??tags(x,'dc:date')[0],
+   seriesTitle:tags(x,'dcndl:seriesTitle')[0],
    link:link&&/^https:\/\/ndlsearch\.ndl\.go\.jp\/books\/[A-Za-z0-9_-]+$/.test(link)?link:undefined,
   };
  });
@@ -101,6 +104,17 @@ export async function searchBooks(deps:BookDeps,title:string,creator?:string):Pr
  return hits;
 }
 
+/**
+ * NDL's series title, "講談社文庫 ; [も28-37]" or "電撃文庫 ; 0024", as the
+ * label and the call number printed on the spine.
+ */
+export function splitSeries(title:string):{series?:string;callNumber?:string}{
+ const [label,...rest]=title.split(/\s*;\s*/);
+ const series=label?.replace(/\s+/g,' ').trim()||undefined;
+ const callNumber=rest.join(' ').replace(/^\[|\]$/g,'').replace(/\s+/g,'').trim()||undefined;
+ return {series,...(callNumber?{callNumber}:{})};
+}
+
 /** The book's record from openBD, then NDL Search; undefined when neither knows the ISBN. */
 export async function lookupBook(deps:BookDeps,isbn:string):Promise<Book|undefined>{
  const book:Book={isbn,authors:[],sources:[]};
@@ -122,6 +136,7 @@ export async function lookupBook(deps:BookDeps,isbn:string):Promise<Book|undefin
   book.year??=/(\d{4})/.exec(ndl.issued??'')?.[1];
   book.publisher??=ndl.publisher;
   book.external=ndl.link;
+  if(ndl.seriesTitle){const {series,callNumber}=splitSeries(ndl.seriesTitle);book.series=series;book.callNumber=callNumber;}
   book.sources.push('ndl');
  }
  return book.title?book:undefined;
@@ -135,7 +150,7 @@ const yamlString=(s:string)=>JSON.stringify(s);
  * when there is one, is `cover: "[[<file>]]"`; the site and the hybrid header
  * set it beside the record. `date` is the day the note is made.
  */
-export function bookNote(book:Book,id:string,date:string,cover?:string):string{
+export function bookNote(book:Book,id:string,date:string,cover?:string,spine?:string):string{
  return [
   '---',
   `forester-id: ${/^[0-9]+E[0-9]+$/.test(id)?yamlString(id):id}`,
@@ -148,6 +163,9 @@ export function bookNote(book:Book,id:string,date:string,cover?:string):string{
   `isbn: ${yamlString(book.isbn)}`,
   ...(book.external?[`external: ${yamlString(book.external)}`]:[]),
   ...(cover?[`cover: ${yamlString('[['+cover+']]')}`]:[]),
+  ...(spine?[`spine: ${yamlString('[['+spine+']]')}`]:[]),
+  ...(book.series?[`series: ${yamlString(book.series)}`]:[]),
+  ...(book.callNumber?[`call-number: ${yamlString(book.callNumber)}`]:[]),
   '---',
   '',
   '',
@@ -171,7 +189,7 @@ const blank=(value:unknown)=>value===undefined||value===null||(typeof value==='s
  * Fill a note's front matter from the book's record: only the fields that are
  * missing or empty, so what the note already says stays. Returns the keys set.
  */
-export function fillBookFrontmatter(fm:Record<string,unknown>,book:Book,date:string,cover?:string):string[]{
+export function fillBookFrontmatter(fm:Record<string,unknown>,book:Book,date:string,cover?:string,spine?:string):string[]{
  const set:string[]=[];
  const put=(key:string,value:unknown)=>{if(blank(value)||!blank(fm[key]))return;fm[key]=value;set.push(key);};
  put('title',book.title);
@@ -183,8 +201,18 @@ export function fillBookFrontmatter(fm:Record<string,unknown>,book:Book,date:str
  put('isbn',book.isbn);
  put('external',book.external);
  put('cover',cover?'[['+cover+']]':undefined);
+ put('spine',spine?'[['+spine+']]':undefined);
+ put('series',book.series);
+ put('call-number',book.callNumber);
  return set;
 }
+
+/**
+ * Where a spine image may be had: OpenCover's (opencover.jp, drawn from the
+ * book's label style; free to use to introduce books). It covers the main
+ * shinsho and some bunko labels; other books get a drawn spine instead.
+ */
+export const spineSource=(isbn:string):string|undefined=>{const n=normalizeIsbn(isbn);return n?`https://image.opencover.jp/v1/cover/spine/isbn/${n}.webp`:undefined;};
 
 /**
  * Where a cover may be had, in order: openBD's (publishers consented), then

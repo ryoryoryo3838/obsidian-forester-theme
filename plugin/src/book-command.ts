@@ -1,5 +1,5 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
-import { Failure, USER_AGENT, amazonUrl, bookNote, coverSources, fileTitle, fillBookFrontmatter, isPersonNote, personNote, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
+import { Failure, USER_AGENT, amazonUrl, bookNote, spineSource, coverSources, fileTitle, fillBookFrontmatter, isPersonNote, personNote, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
 import { citationAuthorName } from './citation-author';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
@@ -45,10 +45,11 @@ export async function createBookNote(app: App, input: string, root: string, take
   const dir = normalizePath(root), notePath = normalizePath(`${dir}/${name}.md`);
   if (app.vault.getAbstractFileByPath(notePath)) throw new Failure('exists');
   const cover = await saveCover(app, book, dir);
+  const spine = await saveSpine(app, book.isbn, dir);
   await folder(app, dir);
   const id = drawHybridId(taken);
   taken.push(id.toLowerCase());
-  const file = await app.vault.create(notePath, bookNote(book, id, today(), cover));
+  const file = await app.vault.create(notePath, bookNote(book, id, today(), cover, spine));
   return { file, cover: !!cover, people: people ? await ensurePeople(app, book.authors, people, taken) : 0 };
 }
 
@@ -126,6 +127,31 @@ async function saveCover(app: App, book: Book, dir: string): Promise<string | un
   return undefined;
 }
 
+/**
+ * The book's spine image from OpenCover, saved as <dir>/_assets/<isbn>-spine.jpg
+ * (an existing file is kept and used). Only a tall, narrow image counts as a
+ * spine. Undefined when OpenCover has none: the shelf then draws one.
+ */
+async function saveSpine(app: App, isbn: string, dir: string): Promise<string | undefined> {
+  const url = spineSource(isbn);
+  if (!url) return undefined;
+  const name = `${normalizeIsbn(isbn)}-spine.jpg`;
+  if (app.vault.getAbstractFileByPath(normalizePath(`${dir}/_assets/${name}`)) instanceof TFile) return name;
+  try {
+    const response = await obsidianFetch(url);
+    if (!response.ok) return undefined;
+    const bytes = await response.arrayBuffer();
+    const size = await imageSize(bytes);
+    if (!size || size.height < size.width * 2.5) return undefined;
+    const jpeg = await toPublicJpeg(bytes);
+    return jpeg ? await writeCover(app, dir, name, jpeg) : undefined;
+  } catch (error) { if (error instanceof Failure) throw error; return undefined; }
+}
+async function imageSize(bytes: ArrayBuffer): Promise<{ width: number; height: number } | undefined> {
+  try { const bitmap = await createImageBitmap(new Blob([bytes])); const size = { width: bitmap.width, height: bitmap.height }; bitmap.close(); return size; }
+  catch { return undefined; }
+}
+
 const IMAGE = /^(jpe?g|png|webp|gif|avif)$/i;
 
 /** Pick an image in the vault (one you saved yourself, from anywhere) to become the open note's cover. */
@@ -175,9 +201,10 @@ export async function fillBookNote(app: App, file: TFile, isbn: string, people?:
   if (!book?.title) throw new Failure('not-found');
   const current = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
   const cover = typeof current.cover === 'string' && current.cover.trim() ? undefined : await saveCover(app, book, file.parent?.path ?? '');
+  const spine = typeof current.spine === 'string' && current.spine.trim() ? undefined : await saveSpine(app, book.isbn, file.parent?.path ?? '');
   let set: string[] = [];
   let authors: string[] = [];
-  await app.fileManager.processFrontMatter(file, fm => { set = fillBookFrontmatter(fm, book, today(), cover); authors = authorNames(fm['citation-authors']); });
+  await app.fileManager.processFrontMatter(file, fm => { set = fillBookFrontmatter(fm, book, today(), cover, spine); authors = authorNames(fm['citation-authors']); });
   return { set, cover: !!cover, people: people ? await ensurePeople(app, authors, people, taken) : 0 };
 }
 

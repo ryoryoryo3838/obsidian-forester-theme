@@ -1,5 +1,6 @@
 import type { HybridResolution, HybridTree } from './hybrid-types';
 import { citationAuthorName } from './citation-author';
+import { readCoverColors, spineLabel } from './spine';
 export interface HeaderHost {
   resolve(target:string,path:string):HybridResolution;
   open(target:string,path:string):void;
@@ -116,6 +117,7 @@ function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElem
   if(tree.meta.citationAuthors.length)rows.push([music?'アーティスト':'著者',authorLinks(dom,tree.meta.citationAuthors,host,tree.path)]);
   if(p.venue?.length)rows.push([music?'レーベル':'出版',p.venue.join(', ')]);
   if(tree.meta.publicationYear)rows.push([music?'発売年':'出版年',tree.meta.publicationYear]);
+  if(p.series?.length&&!music)rows.push(['レーベル',[p.series[0],...(p['call-number']??[]).slice(0,1)].join(' ')]);
   if(p.isbn?.length&&!music)rows.push(['ISBN',p.isbn[0]]);
   const url=p.external?.[0];
   if(url){const a=dom.createElement('a');a.className='external-link';a.href=url;a.target='_blank';a.rel='noopener';
@@ -135,7 +137,7 @@ function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElem
 const isRecordShelf=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='records';
 const isBookshelf=(tree:HybridTree)=>tree.meta.taxon?.trim().toLowerCase()==='books'||isRecordShelf(tree);
 const SHELF_VIEW='forester-bookshelf-view';
-const coverTarget=(tree:HybridTree)=>{const value=tree.meta.properties?.cover?.[0]?.trim();return value?(/^\[\[([^\]|#\r\n]+)/.exec(value)?.[1]??value).trim():undefined;};
+const coverTarget=(tree:HybridTree,key='cover')=>{const value=tree.meta.properties?.[key]?.[0]?.trim();return value?(/^\[\[([^\]|#\r\n]+)/.exec(value)?.[1]??value).trim():undefined;};
 /** The spine's height and width steps, from the note, so a book keeps its own. */
 function spineSteps(key:string):[number,number]{let h=2166136261;for(const c of key){h^=c.codePointAt(0)!;h=Math.imul(h,16777619)>>>0;}return [h%5,(h>>>8)%4];}
 /**
@@ -172,7 +174,22 @@ function renderBookshelf(dom:Document,tree:HybridTree,host:HeaderHost):HTMLEleme
     if(src){const img=dom.createElement('img');img.className='shelf-cover';img.src=src;img.alt='';stand.append(img);}
     const authors=book.meta.citationAuthors.map(citationAuthorName).join(', ');
     const span=(cls:string,text:string)=>{const e=dom.createElement('span');e.className=cls;e.textContent=text;return e;};
-    const spine=span('shelf-spine','');spine.append(span('shelf-spine-title',book.meta.title),span('shelf-spine-author',authors));stand.append(spine);
+    const spine=span('shelf-spine',''),p=book.meta.properties??{},series=p.series?.[0]?.trim(),label=spineLabel(series);
+    const color=/^#[0-9A-Fa-f]{6}$/.test(p['spine-color']?.[0]??'')?p['spine-color']![0]:undefined,ink=/^#[0-9A-Fa-f]{6}$/.test(p['spine-ink']?.[0]??'')?p['spine-ink']![0]:undefined;
+    if(label)spine.dataset.label=label;
+    if(color)spine.style.setProperty('--spine-color',color);
+    if(ink)spine.style.setProperty('--spine-ink',ink);
+    const foot=span('shelf-spine-foot','');foot.append(span('shelf-spine-author',authors));
+    if(p['call-number']?.[0])foot.append(span('shelf-spine-number',p['call-number'][0]));
+    if(series&&label!=='dengeki-bunko')foot.append(span('shelf-spine-series',series));
+    spine.append(span('shelf-spine-head',label==='dengeki-bunko'?series??'':''),span('shelf-spine-title',book.meta.title),foot);stand.append(spine);
+    // A spine image (OpenCover's, or one saved by hand) stands in for the drawn one.
+    const spineTarget=music?undefined:coverTarget(book,'spine'),spineSrc=spineTarget?host.image?.(spineTarget,book.path):undefined;
+    if(spineSrc){const img=dom.createElement('img');img.className='shelf-spine-image';img.src=spineSrc;img.alt='';spine.classList.add('has-image');spine.append(img);}
+    // Colours the note does not give come from the cover.
+    if(!music&&src&&!spineSrc&&(!color||!ink&&!label))void readCoverColors(dom,src).then(found=>{if(!found)return;
+      if(!color)spine.style.setProperty('--spine-color',label?found.ink:found.bg);
+      if(!ink&&!label)spine.style.setProperty('--spine-ink',found.ink);});
     const caption=span('shelf-caption','');caption.append(span('shelf-title',book.meta.title),span('shelf-author',authors));
     a.append(stand,caption);
     const click=(event:Event)=>{event.preventDefault();event.stopPropagation();host.open(book.path,book.path);};

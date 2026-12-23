@@ -347,7 +347,7 @@ function unavailable(document: HybridDocument, tree: HybridTree, diagnostics: Hy
   return { kind: 'unavailable', ...(label !== undefined ? { label } : {}) };
 }
 
-const propertyKeys = ['position', 'institution', 'venue', 'source', 'doi', 'orcid', 'external', 'slides', 'video', 'bibtex', 'author', 'isbn'];
+const propertyKeys = ['position', 'institution', 'venue', 'source', 'doi', 'orcid', 'external', 'slides', 'video', 'bibtex', 'author', 'isbn', 'series', 'call-number', 'spine-color', 'spine-ink'];
 
 function literalMetadata(value: string, diagnostics: HybridDiagnostic[]): void {
   if (/<!--|%%|\[\[|\u0000/.test(value)) diagnostics.push(error('unsupported-public-metadata', 'メタデータに未対応のローカル構文があります。'));
@@ -408,6 +408,7 @@ function metadata(document: HybridDocument, tree: HybridTree, index: HybridIndex
       if ((['external', 'slides', 'video'].includes(key) || /^[A-Za-z][\w+.-]*:|^\/\//.test(value)) && !safeExternalUrl(value))
         diagnostics.push(error('unsafe-public-property', '安全な公開プロパティを確認できません。'));
       if (key === 'isbn' && !/^[0-9X-]{1,17}$/.test(value)) diagnostics.push(error('unsafe-public-property', 'ISBN は数字・X・ハイフンのみです。'));
+      if ((key === 'spine-color' || key === 'spine-ink') && !/^#[0-9A-Fa-f]{6}$/.test(value)) diagnostics.push(error('unsafe-public-property', '背表紙の色は #RRGGBB で書きます。'));
     }
   }
   return { authors: attribute(authors), dates, contributors: attribute(tree.meta.contributors ?? []), properties };
@@ -473,12 +474,16 @@ export function projectPublicForest(index: HybridIndex, catalog?: PublicImageCat
         const content: PublicForestTree['content'] = [];
         // A `cover` property (a book note's cover, `cover: "[[x.jpg]]"`) opens the
         // content as an image: only a caller-vetted JPEG, as a body embed would be.
-        for (const value of node.meta.properties?.cover ?? []) {
+        // A `spine` property (its spine image, from OpenCover or saved by hand)
+        // follows it, as an image whose alt is "spine": the theme takes it
+        // out of the page and stands it on the bookshelf.
+        for (const [key, alt, label] of [['cover', '', '書影（cover）'], ['spine', 'spine', '背表紙（spine）']] as const)
+        for (const value of node.meta.properties?.[key] ?? []) {
           const target = (/^\[\[([^\]|#\r\n]+)(?:\|[^\]\r\n]*)?\]\]$/.exec(value.trim())?.[1] ?? value).trim();
           const image = /\.jpe?g$/i.test(target) ? catalogImage(catalog, target, document.path) : undefined;
-          if (!image) { diagnostics.push(error('unvetted-asset', '書影（cover）は公開範囲内の JPEG である必要があります。')); continue; }
+          if (!image) { diagnostics.push(error('unvetted-asset', `${label}は公開範囲内の JPEG である必要があります。`)); continue; }
           placed.set(image.sha256, image);
-          content.push({ kind: 'image', sha256: image.sha256, alt: '' });
+          content.push({ kind: 'image', sha256: image.sha256, alt });
         }
         const append = (from: number, to: number) => {
           let cursor = from;

@@ -803,3 +803,21 @@ body.forester-hide-slugs a.slug {
 .hybrid-metadata .person-works-list li:last-child { border-bottom: 1px solid var(--forester-line, var(--background-modifier-border)); }
 .hybrid-metadata .work-year { color: var(--forester-ink-muted, var(--text-muted)); font-variant-numeric: tabular-nums; }
 .hybrid-metadata .work-venue { color: var(--forester-ink-muted, var(--text-muted)); }
+
+/* Book spines drawn from the note (src/spine.ts): a known label's layout (講談社文庫, 電撃文庫) with the author's colour, else the cover's colours; spine-color / spine-ink override. */
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine { background: var(--spine-color, var(--background-primary)); color: var(--spine-ink, var(--text-normal)); }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine-head { display: none; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine-foot { display: flex; align-items: center; gap: 6px; margin-top: auto; flex: none; max-height: 55%; min-height: 0; overflow: hidden; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine-foot .shelf-spine-author { color: inherit; opacity: .8; max-height: none; min-height: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine-number,
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine-series { writing-mode: horizontal-tb; flex: none; width: 100%; text-align: center; white-space: normal; word-break: break-all; font-size: 10px; line-height: 12px; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine-series { font-weight: 700; }
+.hybrid-metadata .bookshelf:not(.is-music)[data-view="covers"] .shelf-spine-foot { display: none; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine[data-label] { padding-top: 0; background: #fbfaf7; color: #111; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine[data-label] .shelf-spine-head { display: flex; align-items: center; justify-content: center; flex: none; width: 100%; height: 2.4rem; margin-bottom: 4px; writing-mode: horizontal-tb; background: var(--spine-color, #8a8a8a); color: #fff; font-size: 10px; font-weight: 700; line-height: 12px; text-align: center; white-space: normal; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine[data-label="dengeki-bunko"] .shelf-spine-head { height: 2rem; }
+/* A spine image (OpenCover's, or one saved by hand) replaces the drawn spine: as tall as the drawn one, as wide as the image. */
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine.has-image { width: auto; padding: 0; border: 0; background: none; writing-mode: horizontal-tb; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-spine.has-image > :not(.shelf-spine-image) { display: none; }
+.hybrid-metadata .shelf-spine-image { display: block; height: 100%; width: auto; max-width: none; }
+.hybrid-metadata .bookshelf:not(.is-music)[data-view="covers"] .has-cover .shelf-spine.has-image { display: none; }

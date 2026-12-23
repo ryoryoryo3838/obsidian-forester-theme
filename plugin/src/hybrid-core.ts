@@ -342,7 +342,7 @@ function applyMetadata(tree: HybridTree, values: Record<string, unknown>, diagno
     const contributors = list('contributors');
     if (contributors) tree.meta.contributors = [...(tree.meta.contributors ?? []), ...contributors];
   }
-  for (const key of ['position', 'institution', 'venue', 'source', 'doi', 'orcid', 'external', 'slides', 'video', 'bibtex', 'author', 'isbn', 'cover']) {
+  for (const key of ['position', 'institution', 'venue', 'source', 'doi', 'orcid', 'external', 'slides', 'video', 'bibtex', 'author', 'isbn', 'cover', 'spine', 'series', 'call-number', 'spine-color', 'spine-ink']) {
     if (!has(values, key)) continue;
     // Native `author: false` controls display, not author attribution or inheritance.
     const entries = key === 'author' && typeof values[key] === 'boolean' ? [String(values[key])] : list(key);

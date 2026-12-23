@@ -196,3 +196,17 @@ test('an author page is a Person note, found by title, file name or alias', () =
   assert.ok(isPersonNote({ taxon: 'Person', title: 'Mori', aliases: ['森博嗣'] }, 'mori', '森博嗣'));
   assert.ok(!isPersonNote({ taxon: 'Book', title: '森博嗣' }, '森博嗣', '森博嗣'));
 });
+
+test('NDL series titles split into the label and the call number on the spine', async () => {
+  const { splitSeries } = await import('../dist/fetch-book.mjs');
+  assert.deepEqual(splitSeries('講談社文庫 ; [も28-37]'), { series: '講談社文庫', callNumber: 'も28-37' });
+  assert.deepEqual(splitSeries('電撃文庫 ; か 7-1'), { series: '電撃文庫', callNumber: 'か7-1' });
+  assert.deepEqual(splitSeries('ヤングジャンプ・コミックス'), { series: 'ヤングジャンプ・コミックス' });
+});
+
+test('a book note keeps the spine image beside its cover', async () => {
+  const { fillBookFrontmatter } = await import('../dist/fetch-book.mjs');
+  const fm = {};
+  fillBookFrontmatter(fm, { isbn: '9784062776813', title: 't', authors: [] }, '2026-12-23', '9784062776813.jpg', '9784062776813-spine.jpg');
+  assert.equal(fm.spine, '[[9784062776813-spine.jpg]]');
+});
