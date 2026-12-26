@@ -342,8 +342,13 @@ test('a book note: cover property opens the content as a vetted JPEG, isbn is a 
   assert.deepEqual(result.diagnostics, []);
   const [tree] = result.forest.trees;
   assert.deepEqual(tree.properties, { isbn: ['9784003368916'] });
-  assert.deepEqual(tree.content[0], { kind: 'image', sha256: sha, alt: '' });
-  assert.deepEqual(result.forest.assets, [jpeg]);
+  // A book's saved cover is never published (the site shows 版元ドットコム's or a drawn one).
+  assert.ok(!tree.content.some(node => node.kind === 'image'));
+  assert.deepEqual(result.forest.assets, []);
+  // Any other note's cover (a record's sleeve) opens its content as the vetted JPEG.
+  const sleeve = projectPublicForest(indexHybrid([doc('records/A.md', '---\nforester-id: RECA\ntitle: A\ntaxon: Record\npublish: true\ncover: "[[9784003368916.jpg]]"\n---\n')]), { images: new Map([['records/_assets/9784003368916.jpg', jpeg]]) });
+  assert.deepEqual(sleeve.forest.trees[0].content[0], { kind: 'image', sha256: sha, alt: '' });
+  assert.deepEqual(sleeve.forest.assets, [jpeg]);
   // Not in the vetted catalog (or not a JPEG): refused, never published as a link.
   for (const cover of ['"[[missing.jpg]]"', '"[[cover.png]]"', 'https://example.com/cover.jpg'])
     blocked(projectPublicForest(indexHybrid([doc('books/Book.md', `---\nforester-id: BOOKA\ntitle: Book A\npublish: true\ncover: ${cover}\n---\n`)]), { images: new Map() }), 'unvetted-asset');

@@ -496,7 +496,9 @@ export function projectPublicForest(index: HybridIndex, catalog?: PublicImageCat
         for (const [key, alt, label] of [['cover', '', '書影（cover）'], ['spine', 'spine', '背表紙（spine）']] as const)
         for (const value of node.meta.properties?.[key] ?? []) {
           // A cover taken down (`cover: none`) or of a publisher whose covers are not shown is not published at all.
-          if (key === 'cover' && (value.trim().toLowerCase() === 'none' || coverWithheld(node.meta.properties?.isbn?.[0]))) continue;
+          // A book's saved cover is not published at all: the site shows 版元ドットコム's
+          // from its address or a drawn one (src/cover.ts). Records keep their sleeves.
+          if (key === 'cover' && (value.trim().toLowerCase() === 'none' || coverWithheld(node.meta.properties?.isbn?.[0]) || node.meta.taxon?.trim().toLowerCase() === 'book')) continue;
           const target = (/^\[\[([^\]|#\r\n]+)(?:\|[^\]\r\n]*)?\]\]$/.exec(value.trim())?.[1] ?? value).trim();
           const image = /\.jpe?g$/i.test(target) ? catalogImage(catalog, target, document.path) : undefined;
           if (!image) { diagnostics.push(error('unvetted-asset', `${label}は公開範囲内の JPEG である必要があります。`)); continue; }

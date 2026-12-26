@@ -132,8 +132,8 @@ function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElem
   const record=dom.createElement('div');record.className='book-record'+(music?' is-music':'');
   if(music){if(saved){const img=dom.createElement('img');img.className='book-cover';img.src=saved;img.alt='';record.append(img);}}
   else{
-    // A book's cover: 版元ドットコム's, else the saved one, else drawn (src/cover.ts).
-    const choice=bookCover(p.isbn?.[0],p.cover,saved);
+    // A book's cover: 版元ドットコム's, else drawn (src/cover.ts).
+    const choice=bookCover(p.isbn?.[0],p.cover); // a saved cover is not shown, as on the site
     const img=coverImage(dom,choice,'book-cover',gone=>{(gone.parentElement?.classList.contains('book-cover-link')?gone.parentElement:gone).remove();});
     if(img){if(choice.page){const a=dom.createElement('a');a.className='book-cover-link';a.href=choice.page;a.target='_blank';a.rel='noopener';a.append(img);record.append(a);}else record.append(img);}
     record.append(drawnCover(dom,tree.meta.title,tree.meta.citationAuthors.map(citationAuthorName).join(', '),(p.series?.[0]??p.venue?.[0]??'').trim(),
@@ -180,7 +180,7 @@ function renderBookshelf(dom:Document,tree:HybridTree,host:HeaderHost):HTMLEleme
   let sourced=false;
   for(const book of books){
     const target=coverTarget(book),saved=target&&target.toLowerCase()!=='none'?host.image?.(target,book.path):undefined,[h,w]=spineSteps(book.id??book.path);
-    const bp=book.meta.properties??{},choice:CoverChoice=music?{src:saved}:bookCover(bp.isbn?.[0],bp.cover,saved),src=choice.src;
+    const bp=book.meta.properties??{},choice:CoverChoice=music?{src:saved}:bookCover(bp.isbn?.[0],bp.cover),src=choice.src;
     if(src?.startsWith('https://img.hanmoto.com/'))sourced=true;
     const li=dom.createElement('li');li.className='shelf-book'+(src?' has-cover':'');li.style.setProperty('--spine-h',String(h));li.style.setProperty('--spine-w',String(w));
     const a=dom.createElement('a');a.className='shelf-link';a.href='#';
