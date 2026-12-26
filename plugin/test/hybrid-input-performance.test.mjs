@@ -21,10 +21,11 @@ await build({ absWorkingDir: root, stdin: { contents: "export { HybridController
       add(/export function resolveHybrid\([^\n]+\{/, 'if (globalThis.__inputPerformance) globalThis.__inputPerformance.resolves++;');
       add(/export function parseHybrid\([^\n]+\{/, 'if (globalThis.__inputPerformance) globalThis.__inputPerformance.parses++;');
       add(/export function indexHybrid\([^\n]+\{/, 'if (globalThis.__inputPerformance) globalThis.__inputPerformance.indexBuilds++;');
-      const begin = contents.indexOf('export function resolveHybrid('), end = contents.indexOf('/** Portable secure randomness', begin);
+      // Links resolve through names collected once per index, never a walk of the vault each.
+      const begin = contents.indexOf('function fileNames('), end = contents.indexOf('/** Portable secure randomness', begin);
       let resolver = contents.slice(begin, end);
-      assert.match(resolver, /for \(const document of index.documents.values\(\)\) \{/);
-      resolver = resolver.replace(/for \(const document of index.documents.values\(\)\) \{/, match => `${match}\nif (globalThis.__inputPerformance) globalThis.__inputPerformance.resolverDocumentVisits++;`);
+      assert.equal(resolver.split('of index.documents.values()').length - 1, 2, 'only the two per-index name maps visit every document');
+      resolver = resolver.replaceAll(/for \(const document of index.documents.values\(\)\) \{/g, match => `${match}\nif (globalThis.__inputPerformance) globalThis.__inputPerformance.resolverDocumentVisits++;`);
       contents = contents.slice(0, begin) + resolver + contents.slice(end);
     } else if (args.path.endsWith('hybrid-controller.ts')) {
       add(/currentIndex\(\): HybridIndex \{/, 'if (globalThis.__inputPerformance) globalThis.__inputPerformance.currentIndexCalls++;');

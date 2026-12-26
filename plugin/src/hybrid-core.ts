@@ -17,7 +17,56 @@ const inFolders = (path: string, folders: string[]): boolean => folders.some(fol
 });
 const isMapping = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 
+/** A one-line scalar whose value under the core schema is plain to see, else undefined. */
+function simpleScalar(text: string): { value: unknown } | undefined {
+  const quote = text[0];
+  if (quote === '"' || quote === "'") {
+    const inner = text.slice(1, -1);
+    return text.length > 1 && text.endsWith(quote) && !inner.includes(quote) && !(quote === '"' && inner.includes('\\')) ? { value: inner } : undefined;
+  }
+  if (text === '[]') return { value: [] };
+  if (/^(?:0|[1-9]\d{0,14})$/.test(text)) return { value: Number(text) };
+  if (/^(?:true|True|TRUE)$/.test(text)) return { value: true };
+  if (/^(?:false|False|FALSE)$/.test(text)) return { value: false };
+  // Letters or digits first, nothing that reads as a number, null, comment or nested mapping.
+  if (!/^[\p{L}\p{N}]/u.test(text) || /^[\d.]+(?:[eE][-+]?\d*)?$|^0[xo]|^null$/i.test(text) || /:(?: |$)| #/.test(text)) return undefined;
+  return { value: text };
+}
+
+/**
+ * Most frontmatter is flat: `key: value` and lists of scalars. Reading that
+ * directly spares every note of the vault a full YAML parse at startup. Any
+ * other line gives up on the whole block, so the YAML parser stays the
+ * authority on everything not listed here, errors included.
+ */
+export function simpleYamlMapping(source: string): Record<string, unknown> | undefined {
+  if (!source || /[\t\r]/.test(source)) return undefined;
+  const value: Record<string, unknown> = {}, lines = source.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const entry = /^([A-Za-z][\w-]*):(?: +(.*?))? *$/.exec(lines[i]);
+    if (!entry || has(value, entry[1])) return undefined;
+    if (entry[2]) {
+      const scalar = simpleScalar(entry[2]);
+      if (!scalar) return undefined;
+      value[entry[1]] = scalar.value;
+      continue;
+    }
+    const items: unknown[] = [];
+    let indent: string | undefined;
+    for (let item; (item = /^( *)- +(.*?) *$/.exec(lines[i + 1] ?? '')); i++) {
+      const scalar = simpleScalar(item[2]);
+      if (!scalar || (indent !== undefined && item[1] !== indent)) return undefined;
+      indent = item[1];
+      items.push(scalar.value);
+    }
+    value[entry[1]] = items.length ? items : null;
+  }
+  return value;
+}
+
 function readYamlMapping(source: string, allowEmpty = false): Record<string, unknown> {
+  const simple = simpleYamlMapping(source);
+  if (simple) return simple;
   const parsed = parseDocument(source, { schema: 'core' });
   if (parsed.errors.length) throw new Error(parsed.errors.map(error => error.message).join('; '));
   // toJS can throw for unresolved/excessive aliases even when parsed.errors is empty.
@@ -187,6 +236,10 @@ function codeSpanEnd(source: string, from: number, context?: InlineScanContext):
   return -1;
 }
 
+const startsGuard = (code: number): boolean => code === 37 /* % */ || code === 60 /* < */ || code === 96 /* ` */ || code === 36 /* $ */ || code === 92 /* \\ */;
+/** After a newline, or after the byte order mark before the first line. */
+const startsLine = (previous: number): boolean => previous === 10 || previous === 0xfeff;
+
 /** Conservative Markdown guards shared by parsing and save planning. */
 function scanProtected(source: string, lines: SourceLine[], front?: SourceRange, raw?: HybridRaw[], diagnostics?: HybridDiagnostic[], path = ''): SourceRange[] {
   const ranges: SourceRange[] = front ? [front] : [];
@@ -196,7 +249,8 @@ function scanProtected(source: string, lines: SourceLine[], front?: SourceRange,
   // time, including long runs of backslashes; it dies with this scan.
   const escapeFlags = new Uint8Array(source.length);
   let parity = 0;
-  for (let i = 0; i < source.length; i++) {
+  const firstEscape = source.indexOf('\\');
+  for (let i = firstEscape < 0 ? source.length : firstEscape; i < source.length; i++) {
     escapeFlags[i] = parity;
     parity = source[i] === '\\' ? parity ^ 1 : 0;
   }
@@ -308,6 +362,8 @@ function scanProtected(source: string, lines: SourceLine[], front?: SourceRange,
       continue;
     }
     cursor++;
+    // Nothing above can start inside plain text: go on to the next delimiter or line start.
+    while (cursor < source.length && !startsGuard(source.charCodeAt(cursor)) && !startsLine(source.charCodeAt(cursor - 1))) cursor++;
   }
   return ranges;
 }
@@ -767,19 +823,39 @@ function normalizedPath(path: string): string {
   }
   return parts.join('/');
 }
+/** Documents by lowercase path without `.md`, and by lowercase file name or
+ * alias, built once per index: a link must not walk the whole vault. Both keep
+ * the index's order, and a document appears once under each name. */
+const fileNameCache = new WeakMap<HybridIndex, { paths: Map<string, HybridDocument[]>; names: Map<string, HybridDocument[]> }>();
+function fileNames(index: HybridIndex): { paths: Map<string, HybridDocument[]>; names: Map<string, HybridDocument[]> } {
+  let files = fileNameCache.get(index);
+  if (!files) {
+    files = { paths: new Map(), names: new Map() };
+    const add = (map: Map<string, HybridDocument[]>, key: string, document: HybridDocument): void => {
+      const matches = map.get(key);
+      if (matches) matches.push(document); else map.set(key, [document]);
+    };
+    for (const document of index.documents.values()) {
+      add(files.paths, document.path.replace(/\.md$/i, '').toLowerCase(), document);
+      for (const name of new Set([stem(document.path), ...aliases(document)].map(name => name.toLowerCase()))) add(files.names, name, document);
+    }
+    fileNameCache.set(index, files);
+  }
+  return files;
+}
+
 function fileMatches(index: HybridIndex, file: string, fromPath: string): HybridDocument[] {
   const directory = fromPath.split('/').slice(0, -1).join('/');
   const relative = file.startsWith('./') || file.startsWith('../');
   const wanted = normalizedPath(relative ? `${directory}/${file}` : file).replace(/\.md$/i, '').toLowerCase();
-  const documents = [...index.documents.values()];
-  const exact = documents.filter(document => document.path.replace(/\.md$/i, '').toLowerCase() === wanted);
+  const { paths, names } = fileNames(index);
+  const exact = paths.get(wanted) ?? [];
   if ((exact.length && (relative || file.includes('/') || /\.md$/i.test(file))) || relative || file.includes('/')) return exact;
   if (/\.md$/i.test(file)) {
-    const local = normalizedPath(`${directory}/${file}`).replace(/\.md$/i, '').toLowerCase();
-    const nearby = documents.filter(document => document.path.replace(/\.md$/i, '').toLowerCase() === local);
+    const nearby = paths.get(normalizedPath(`${directory}/${file}`).replace(/\.md$/i, '').toLowerCase()) ?? [];
     if (nearby.length) return nearby;
   }
-  return documents.filter(document => [stem(document.path), ...aliases(document)].some(name => name.toLowerCase() === wanted));
+  return names.get(wanted) ?? [];
 }
 
 /** Resolve file paths/anchors before bare names; preserve duplicate heading and ID ambiguity. */
@@ -844,10 +920,7 @@ export function resolveHybrid(index: HybridIndex, target: string, fromPath: stri
   // otherwise the forest-wide lookup below decides, ambiguity included.
   const neighbours = (treeNotes(index).get(`${folderOf(fromPath)}\u0000${key}`) ?? []).filter(document => document.path !== fromPath);
   if (neighbours.length === 1) return resolution(index, [neighbours[0].root], target);
-  const candidates = [...(index.ids.get(key) ?? [])];
-  for (const document of index.documents.values()) {
-    if ([stem(document.path), ...aliases(document)].some(name => name.toLowerCase() === key)) candidates.push(document.root);
-  }
+  const candidates = [...(index.ids.get(key) ?? []), ...(fileNames(index).names.get(key) ?? []).map(document => document.root)];
   return resolution(index, candidates, target);
 }
 

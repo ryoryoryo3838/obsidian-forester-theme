@@ -751,3 +751,23 @@ test('v0.6: the v0.5 taxon tag still parses but warns to migrate', () => {
   const warning = doc.diagnostics.find(d => d.code === 'legacy-taxon-tag');
   assert.equal(warning?.severity, 'warning');
 });
+
+test('flat frontmatter read without the YAML parser gives exactly what the parser gives', async () => {
+  const { parseDocument } = await import('yaml');
+  const { simpleYamlMapping } = await import('./build/hybrid-core.mjs');
+  const scalars = ['x', 'true', 'False', 'null', '12', '012', '1.5', '5e3', '5e3a', '2026-12-26', '10.1/x', '"q r"', "'it'", "'it''s'", '"a\\n"',
+    'a: b', 'a #b', 'a#b', 'https://x.y/z?a=1#c', '日本 語', '[]', '[a]', '- a', '~', '', 'a:', '"x" y', 'no', '-1', '0x1f', '0o7', '1:20', '.5', '1.', '&a b', '*a', '| x'];
+  const sources = [];
+  for (const scalar of scalars) sources.push(`k: ${scalar}`, `k:\n  - ${scalar}\n  - b\nm: z`, `k:\n- ${scalar}`, `k: ${scalar}\nk: again`, `k: ${scalar}\n  more`);
+  let direct = 0;
+  for (const source of sources) {
+    const value = simpleYamlMapping(source);
+    if (!value) continue; // Left to the YAML parser.
+    direct++;
+    const parsed = parseDocument(source, { schema: 'core' });
+    assert.deepEqual(parsed.errors, [], source);
+    assert.deepEqual(value, parsed.toJS(), source);
+  }
+  assert.ok(direct > 30, `${direct} read directly`);
+  for (const source of ['k: a: b', 'k: v\nk: w', 'k: v # note', '{a: b}', 'k: |\n  x', 'k: v\n  more']) assert.equal(simpleYamlMapping(source), undefined, source);
+});

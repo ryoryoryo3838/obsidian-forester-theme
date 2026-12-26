@@ -846,7 +846,8 @@ export class HybridController {
   /** StateField path: cached exact-context lookup or queue only, never a graph/query scan. */
   private backmatterSnapshot(document: HybridDocument, view?: MarkdownView, editor?: Editor): EditorBackmatter | null {
     const owner = editor ?? view;
-    if (this.stopped || !owner || !syntaxReady(document)) return null;
+    // Relations read the whole vault; without the end-of-note section only the sidebar asks for them.
+    if (this.stopped || !owner || !this.noteBackmatter() || !syntaxReady(document)) return null;
     const contextKey = this.pageTree(document, view).key, optionsKey = this.configuration().key;
     const old = this.backmatterRequests.get(owner);
     if (old && old.document.path === document.path && old.document.source === document.source && old.contextKey === contextKey &&

@@ -373,3 +373,13 @@ test('CM source-link capture does not reinterpret footer routes as the last sour
   assert.equal(h.workspace.opens[0][0], 'Ref.md'); assert.equal(h.workspace.opens[0][2], true);
   lifecycle.destroy(); widget.destroy();
 });
+
+test('with the end-of-note section off, opening a note prepares no vault-wide relations', async t => {
+  const h = createHarness({ 'A.md': '# A\n[[B]]', 'B.md': '# B\n[[A]]' });
+  const c = new HybridController(h.plugin, h.getter, undefined, undefined, () => false); await c.initialize(); t.after(() => h.plugin.unload());
+  const view = h.open('A.md');
+  const document = c.index.documents.get('A.md');
+  assert.equal(c.backmatterSnapshot(document, view, view.editor), null);
+  assert.equal(c.backmatterRequests.size, 0);
+  assert.equal(c.relations(document.root).backlinks.length, 1, 'the sidebar still has them');
+});
