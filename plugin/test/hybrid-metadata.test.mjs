@@ -316,7 +316,7 @@ test('a bookshelf (taxon Books) lists every book note, newest first, as covers o
   });
   const { renderMetadata, hasMetadata } = await import(`data:text/javascript;base64,${Buffer.from(header.text).toString('base64')}`);
   const shelf = core.parseHybrid('hybrid/Books.md', '---\ntitle: 本棚\ntaxon: Books\n---\n', options).root;
-  const older = core.parseHybrid('hybrid/A.md', '---\ntitle: 古い本\ntaxon: Book\ndates: 2026-12-01\ncitation-authors: [甲]\ncover: "[[a.jpg]]"\n---\n', options).root;
+  const older = core.parseHybrid('hybrid/A.md', '---\ntitle: 古い本\ntaxon: Book\ndates: 2026-12-01\ncitation-authors: [甲]\nisbn: "9784003368916"\ncover: "[[a.jpg]]"\n---\n', options).root;
   const newer = core.parseHybrid('hybrid/B.md', '---\ntitle: 新しい本\ntaxon: Book\ndates: 2026-12-18\ncitation-authors: [乙, 丙]\n---\n', options).root;
   const opened = [];
   const host = { resolve: () => ({ status: 'missing', message: '' }), open: (target) => opened.push(target), register() {},
@@ -326,9 +326,12 @@ test('a bookshelf (taxon Books) lists every book note, newest first, as covers o
   const books = [...el.querySelectorAll('.bookshelf-books > li')];
   assert.deepEqual(books.map(li => li.querySelector('.shelf-title').textContent), ['新しい本', '古い本']);
   assert.deepEqual(books.map(li => li.querySelector('.shelf-author').textContent), ['乙, 丙', '甲']);
+  // No ISBN: a drawn cover only. With one: 版元ドットコム's (the saved cover is not shown).
   assert.equal(books[0].querySelector('img'), null);
+  assert.ok(books[0].querySelector('.drawn-cover'));
   assert.ok(books[1].classList.contains('has-cover'));
-  assert.equal(books[1].querySelector('img.shelf-cover').getAttribute('src'), 'app://a');
+  assert.equal(books[1].querySelector('img.shelf-cover').getAttribute('src'), 'https://img.hanmoto.com/bd/img/9784003368916.jpg');
+  assert.ok(el.querySelector('.shelf-credit'));
   const shelfEl = el.querySelector('.bookshelf');
   assert.equal(shelfEl.dataset.view, 'covers');
   el.querySelector('button[data-view="spines"]').dispatchEvent(new document.defaultView.Event('click'));
