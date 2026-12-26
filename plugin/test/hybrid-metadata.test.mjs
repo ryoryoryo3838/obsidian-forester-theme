@@ -287,10 +287,19 @@ test('a book note shows its record under the meta line: cover beside one field p
   assert.ok(hasMetadata(tree));
   const el = renderMetadata(document, tree, host);
   assert.deepEqual([...el.querySelectorAll('ul:not(.book-fields) > li')].map(li => li.textContent), ['2026年12月18日']);
-  assert.equal(el.querySelector('.book-record > img.book-cover').getAttribute('src'), 'app://cover');
+  // 版元ドットコム's cover, linked to its page; the saved one only if that fails; a drawn one behind both.
+  assert.equal(el.querySelector('.book-record > a.book-cover-link').getAttribute('href'), 'https://www.hanmoto.com/bd/isbn/9784003368916');
+  assert.equal(el.querySelector('.book-record img.book-cover').getAttribute('src'), 'https://img.hanmoto.com/bd/img/9784003368916.jpg');
+  assert.equal(el.querySelector('.book-record .drawn-cover .drawn-title').textContent, '論理哲学論考');
   assert.deepEqual(looked, [['9784003368916.jpg', 'hybrid/Metadata.md']]);
   assert.deepEqual([...el.querySelectorAll('.book-fields li')].map(li => [li.querySelector('.book-field').textContent, li.querySelector('.book-value').textContent]),
     [['著者', 'ウィトゲンシュタイン, 野矢茂樹'], ['出版', '岩波書店'], ['出版年', '2003'], ['ISBN', '9784003368916'], ['書誌', 'NDLサーチ']]);
+  // A publisher that refuses individuals (講談社, 978-4-06), or `cover: none`, gets only the drawn cover.
+  for (const front of ['isbn: "9784062776813"', 'isbn: "9784003368916"\ncover: none']) {
+    const quiet = renderMetadata(document, parse(`---\ntitle: 喜嶋先生の静かな世界\ntaxon: Book\n${front}\n---\n`).root, host);
+    assert.equal(quiet.querySelector('img.book-cover'), null);
+    assert.ok(quiet.querySelector('.drawn-cover'));
+  }
   // Any other taxon keeps venue and external on the meta line, and no record.
   const other = parse('---\ntitle: X\nvenue: 岩波書店\n---\n').root;
   const plain = renderMetadata(document, other, host);

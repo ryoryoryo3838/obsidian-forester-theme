@@ -215,20 +215,12 @@ export function fillBookFrontmatter(fm:Record<string,unknown>,book:Book,date:str
 export const spineSource=(isbn:string):string|undefined=>{const n=normalizeIsbn(isbn);return n?`https://image.opencover.jp/v1/cover/spine/isbn/${n}.webp`:undefined;};
 
 /**
- * Where a cover may be had, in order: openBD's (publishers consented), then
- * Google Books' thumbnail. Each is tried until one decodes; the caller keeps
- * it only re-encoded as a sanitized baseline JPEG.
+ * Where a cover may be saved from: openBD's only (publishers consented). Kept
+ * for records' tests and callers that save by choice; book notes no longer
+ * save covers (src/cover.ts shows 版元ドットコム's from its address).
  */
-export async function coverSources(deps:BookDeps,book:Book):Promise<string[]>{
- const sources=book.cover?[book.cover]:[];
- try{
-  const r=await get(deps,'https://www.googleapis.com/books/v1/volumes?q=isbn:'+book.isbn,'google-unavailable');
-  const items=r?(JSON.parse(await r.text()) as {items?:{volumeInfo?:{imageLinks?:Record<string,string>}}[]}).items:undefined;
-  const links=items?.[0]?.volumeInfo?.imageLinks;
-  const url=links?.thumbnail??links?.smallThumbnail;
-  if(url&&/^https?:\/\/books\.google(?:usercontent)?\.com\//.test(url))sources.push(url.replace(/^http:/,'https:').replace(/&edge=curl/,''));
- }catch{/* Google Books is only a fallback */}
- return sources;
+export async function coverSources(_deps:BookDeps,book:Book):Promise<string[]>{
+ return book.cover?[book.cover]:[];
 }
 
 /**

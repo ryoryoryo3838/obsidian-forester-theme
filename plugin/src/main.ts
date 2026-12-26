@@ -26,7 +26,7 @@ import {
 	type TargetRange,
 } from "./forest";
 import { buildHeader, buildSlug, buildTaxonSpan, buildMetadata } from "./render";
-import { BookModal, activeIsbn, fillActiveBookNote, openOnAmazon, setCoverFromClipboard, setCoverFromImage } from "./book-command";
+import { BookModal, activeIsbn, fillActiveBookNote, setCoverFromImage } from "./book-command";
 import { fillActiveRecordNote, newRecordNote, refetchSleeve } from "./record-command";
 import { taxonWithNumber } from "./forest";
 import {
@@ -144,18 +144,6 @@ export default class ForesterPlugin extends Plugin {
 			id: "set-book-cover",
 			name: "Set book cover from image",
 			callback: () => setCoverFromImage(this.app),
-		});
-		// The image copied in the browser (e.g. on the page "Open book on Amazon" opens) as the cover.
-		this.addCommand({
-			id: "set-book-cover-from-clipboard",
-			name: "Set book cover from clipboard",
-			callback: () => setCoverFromClipboard(this.app),
-		});
-		// The open note's book on Amazon.co.jp in the browser (its cover is saved by hand).
-		this.addCommand({
-			id: "open-book-on-amazon",
-			name: "Open book on Amazon",
-			callback: () => openOnAmazon(this.app),
 		});
 		// A record note from MusicBrainz, its sleeve from the Cover Art Archive.
 		this.addCommand({

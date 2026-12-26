@@ -169,17 +169,12 @@ test('filling an existing note sets only the missing or empty fields', () => {
   assert.deepEqual(bare, { title: 'T', taxon: 'Book', dates: '2026-12-18', isbn: ISBN });
 });
 
-test('cover sources: openBD, then a Google Books thumbnail over https', async () => {
-  const google = { 'https://www.googleapis.com/books/v1/volumes?q=isbn:': { items: [{ volumeInfo: { imageLinks: { thumbnail: 'http://books.google.com/books/content?id=X&printsec=frontcover&img=1&zoom=1&edge=curl&source=gbs_api' } } }] } };
-  const { fetch } = fake(google);
-  assert.deepEqual(await coverSources({ fetch }, { isbn: ISBN, cover: 'https://cover.openbd.jp/x.jpg', authors: [], sources: [] }), [
-    'https://cover.openbd.jp/x.jpg',
-    'https://books.google.com/books/content?id=X&printsec=frontcover&img=1&zoom=1&source=gbs_api']);
-  // A thumbnail elsewhere than Google's image hosts, or Google being down, gives none.
-  const elsewhere = fake({ 'https://www.googleapis.com/': { items: [{ volumeInfo: { imageLinks: { thumbnail: 'https://evil.example/x.jpg' } } }] } });
-  assert.deepEqual(await coverSources({ fetch: elsewhere.fetch }, { isbn: ISBN, authors: [], sources: [] }), []);
-  const down = fake({ 'https://www.googleapis.com/': new Error('down') });
-  assert.equal((await coverSources({ fetch: down.fetch }, { isbn: ISBN, authors: [], sources: [] })).length, 0);
+test('cover sources: openBD only; Google Books is not asked', async () => {
+  const asked = [];
+  const fetch = async url => { asked.push(url); throw new Error('no network'); };
+  assert.deepEqual(await coverSources({ fetch }, { isbn: ISBN, cover: 'https://cover.openbd.jp/x.jpg', authors: [], sources: [] }), ['https://cover.openbd.jp/x.jpg']);
+  assert.deepEqual(await coverSources({ fetch }, { isbn: ISBN, authors: [], sources: [] }), []);
+  assert.deepEqual(asked, []);
 });
 
 test('Amazon page: a 978 ISBN-13 opens its ISBN-10 (the ASIN), a 979 a Books search', () => {

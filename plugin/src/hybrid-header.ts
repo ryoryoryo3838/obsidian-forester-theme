@@ -1,6 +1,7 @@
 import type { HybridResolution, HybridTree } from './hybrid-types';
 import { citationAuthorName } from './citation-author';
 import { gatherJournal, isJournalPage, renderJournal, type JournalNote } from './journal';
+import { bookCover, coverImage, drawnColor, drawnCover, type CoverChoice } from './cover';
 import { readCoverColors, spineLabel } from './spine';
 export interface HeaderHost {
   resolve(target:string,path:string):HybridResolution;
@@ -126,11 +127,18 @@ function renderBookRecord(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElem
   if(url){const a=dom.createElement('a');a.className='external-link';a.href=url;a.target='_blank';a.rel='noopener';
     let host='';try{host=new URL(url).host;}catch{/* shown as written */}
     a.textContent=RECORD_HOSTS[host]??(host||url);rows.push(['書誌',a]);}
-  const coverValue=p.cover?.[0]?.trim(),target=coverValue?(/^\[\[([^\]|#\r\n]+)/.exec(coverValue)?.[1]??coverValue).trim():undefined;
-  const src=target?host.image?.(target,tree.path):undefined;
-  if(!rows.length&&!src)return null;
+  const target=coverTarget(tree),saved=target&&target.toLowerCase()!=='none'?host.image?.(target,tree.path):undefined;
+  if(music&&!rows.length&&!saved)return null;
   const record=dom.createElement('div');record.className='book-record'+(music?' is-music':'');
-  if(src){const img=dom.createElement('img');img.className='book-cover';img.src=src;img.alt='';record.append(img);}
+  if(music){if(saved){const img=dom.createElement('img');img.className='book-cover';img.src=saved;img.alt='';record.append(img);}}
+  else{
+    // A book's cover: 版元ドットコム's, else the saved one, else drawn (src/cover.ts).
+    const choice=bookCover(p.isbn?.[0],p.cover,saved);
+    const img=coverImage(dom,choice,'book-cover',gone=>{(gone.parentElement?.classList.contains('book-cover-link')?gone.parentElement:gone).remove();});
+    if(img){if(choice.page){const a=dom.createElement('a');a.className='book-cover-link';a.href=choice.page;a.target='_blank';a.rel='noopener';a.append(img);record.append(a);}else record.append(img);}
+    record.append(drawnCover(dom,tree.meta.title,tree.meta.citationAuthors.map(citationAuthorName).join(', '),(p.series?.[0]??p.venue?.[0]??'').trim(),
+      drawnColor((p.series?.[0]??p.venue?.[0]??tree.meta.title).trim(),p['spine-color']?.[0]),'book-cover drawn-cover'));
+  }
   if(rows.length){const list=dom.createElement('ul');list.className='book-fields';
     for(const [field,value] of rows){const li=dom.createElement('li'),name=dom.createElement('span'),text=dom.createElement('span');
       name.className='book-field';name.textContent=field;text.className='book-value';text.append(value);li.append(name,text);list.append(li);}
@@ -169,13 +177,22 @@ function renderBookshelf(dom:Document,tree:HybridTree,host:HeaderHost):HTMLEleme
   }
   views.append(dom.createTextNode(' ]'));
   const list=dom.createElement('ul');list.className='bookshelf-books';
+  let sourced=false;
   for(const book of books){
-    const target=coverTarget(book),src=target?host.image?.(target,book.path):undefined,[h,w]=spineSteps(book.id??book.path);
+    const target=coverTarget(book),saved=target&&target.toLowerCase()!=='none'?host.image?.(target,book.path):undefined,[h,w]=spineSteps(book.id??book.path);
+    const bp=book.meta.properties??{},choice:CoverChoice=music?{src:saved}:bookCover(bp.isbn?.[0],bp.cover,saved),src=choice.src;
+    if(src?.startsWith('https://img.hanmoto.com/'))sourced=true;
     const li=dom.createElement('li');li.className='shelf-book'+(src?' has-cover':'');li.style.setProperty('--spine-h',String(h));li.style.setProperty('--spine-w',String(w));
     const a=dom.createElement('a');a.className='shelf-link';a.href='#';
     const stand=dom.createElement('span');stand.className='shelf-stand';
-    if(src){const img=dom.createElement('img');img.className='shelf-cover';img.src=src;img.alt='';stand.append(img);}
     const authors=book.meta.citationAuthors.map(citationAuthorName).join(', ');
+    if(music){if(src){const img=dom.createElement('img');img.className='shelf-cover';img.src=src;img.alt='';stand.append(img);}}
+    else{
+      const img=coverImage(dom,choice,'shelf-cover',gone=>{gone.remove();li.classList.remove('has-cover');});
+      if(img)stand.append(img);
+      const label=(bp.series?.[0]??bp.venue?.[0]??'').trim();
+      stand.append(drawnCover(dom,book.meta.title,authors,label,drawnColor(label||book.meta.title,bp['spine-color']?.[0])));
+    }
     const span=(cls:string,text:string)=>{const e=dom.createElement('span');e.className=cls;e.textContent=text;return e;};
     const spine=span('shelf-spine',''),p=book.meta.properties??{},series=p.series?.[0]?.trim(),label=spineLabel(series);
     const color=/^#[0-9A-Fa-f]{6}$/.test(p['spine-color']?.[0]??'')?p['spine-color']![0]:undefined,ink=/^#[0-9A-Fa-f]{6}$/.test(p['spine-ink']?.[0]??'')?p['spine-ink']![0]:undefined;
@@ -201,7 +218,11 @@ function renderBookshelf(dom:Document,tree:HybridTree,host:HeaderHost):HTMLEleme
   }
   let saved:string|null=null;try{saved=dom.defaultView?.localStorage.getItem(SHELF_VIEW)??null;}catch{/* not kept */}
   show(saved==='spines'?'spines':'covers');
-  shelf.append(views,list);return shelf;
+  shelf.append(views,list);
+  if(sourced){const credit=dom.createElement('p');credit.className='shelf-credit';
+    credit.textContent='書影は版元ドットコムから、本の紹介のために表示しています。権利者の方で掲載に問題がある場合は、お問い合わせください。すみやかに取り下げます。';
+    shelf.append(credit);}
+  return shelf;
 }
 export function hasMetadata(tree:HybridTree):boolean {
   if(isBook(tree)||isBookshelf(tree)||isPerson(tree)||isJournalPage(tree))return true;

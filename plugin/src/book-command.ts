@@ -1,5 +1,5 @@
 import { App, FuzzySuggestModal, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
-import { Failure, USER_AGENT, amazonUrl, bookNote, spineSource, coverSources, fileTitle, fillBookFrontmatter, isPersonNote, personNote, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
+import { Failure, USER_AGENT, bookNote, spineSource, fileTitle, fillBookFrontmatter, isPersonNote, personNote, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
 import { citationAuthorName } from './citation-author';
 import { sanitizeJpeg } from './hybrid-public-jpeg';
@@ -44,7 +44,8 @@ export async function createBookNote(app: App, input: string, root: string, take
   if (!name) throw new Failure('unsafe-title');
   const dir = normalizePath(root), notePath = normalizePath(`${dir}/${name}.md`);
   if (app.vault.getAbstractFileByPath(notePath)) throw new Failure('exists');
-  const cover = await saveCover(app, book, dir);
+  // The cover is shown from 版元ドットコム, never saved (src/cover.ts).
+  const cover = undefined;
   const spine = await saveSpine(app, book.isbn, dir);
   await folder(app, dir);
   const id = drawHybridId(taken);
@@ -110,24 +111,6 @@ export async function writeCover(app: App, dir: string, name: string, bytes: Uin
 }
 
 /**
- * The book's cover saved as <dir>/_assets/<isbn>.jpg (an existing file of that
- * name is kept and used): openBD's, else Google Books'.
- * Returns its file name, or undefined when none of them has one.
- */
-async function saveCover(app: App, book: Book, dir: string): Promise<string | undefined> {
-  const name = `${book.isbn}.jpg`;
-  if (app.vault.getAbstractFileByPath(normalizePath(`${dir}/_assets/${name}`)) instanceof TFile) return name;
-  for (const url of await coverSources({ fetch: obsidianFetch }, book)) {
-    try {
-      const response = await obsidianFetch(url);
-      const jpeg = response.ok ? await toPublicJpeg(await response.arrayBuffer()) : undefined;
-      if (jpeg) return await writeCover(app, dir, name, jpeg);
-    } catch (error) { if (error instanceof Failure) throw error; /* try the next source */ }
-  }
-  return undefined;
-}
-
-/**
  * The book's spine image from OpenCover, saved as <dir>/_assets/<isbn>-spine.jpg
  * (an existing file is kept and used). Only a tall, narrow image counts as a
  * spine. Undefined when OpenCover has none: the shelf then draws one.
@@ -182,25 +165,12 @@ export function setCoverFromImage(app: App): void {
   new CoverPicker(app, image => { void app.vault.readBinary(image).then(bytes => setCover(app, note, bytes)).catch(coverFailed); }).open();
 }
 
-/** The command: the image on the clipboard (copied from a page in the browser) becomes the open note's cover. */
-export function setCoverFromClipboard(app: App): void {
-  const note = app.workspace.getActiveFile();
-  if (!note || note.extension !== 'md') { new Notice('書影を付けるノートを開いてください。'); return; }
-  void (async () => {
-    for (const item of await navigator.clipboard.read()) {
-      const type = item.types.find(t => t.startsWith('image/'));
-      if (type) { await setCover(app, note, await (await item.getType(type)).arrayBuffer()); return; }
-    }
-    new Notice('クリップボードに画像がありません。ブラウザで画像をコピーしてから実行してください。');
-  })().catch(coverFailed);
-}
-
 /** Fill the open note's empty book fields from the ISBN's record; its cover goes in _assets beside it. */
 export async function fillBookNote(app: App, file: TFile, isbn: string, people?: string, taken: string[] = []): Promise<{ set: string[]; cover: boolean; people: number }> {
   const book = await lookupBook({ fetch: obsidianFetch }, isbn);
   if (!book?.title) throw new Failure('not-found');
   const current = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
-  const cover = typeof current.cover === 'string' && current.cover.trim() ? undefined : await saveCover(app, book, file.parent?.path ?? '');
+  const cover = undefined; // shown from 版元ドットコム, never saved (src/cover.ts)
   const spine = typeof current.spine === 'string' && current.spine.trim() ? undefined : await saveSpine(app, book.isbn, file.parent?.path ?? '');
   let set: string[] = [];
   let authors: string[] = [];
@@ -242,12 +212,6 @@ export function activeIsbn(app: App): { file: TFile; isbn: string } | undefined 
   return isbn ? { file, isbn } : undefined;
 }
 
-/** The command: the open note's book on Amazon.co.jp in the browser, to save its cover by hand. */
-export function openOnAmazon(app: App): void {
-  const found = activeIsbn(app);
-  if (!found) { new Notice('isbn のあるノートを開いてください。'); return; }
-  window.open(amazonUrl(found.isbn));
-}
 
 /** The command: the note's own isbn when it has one, otherwise a search. */
 export function fillActiveBookNote(app: App, people?: string, taken: () => string[] = () => []): void {
@@ -256,7 +220,7 @@ export function fillActiveBookNote(app: App, people?: string, taken: () => strin
   const fm = app.metadataCache.getFileCache(file)?.frontmatter ?? {};
   const run = (isbn: string): void => { void fillBookNote(app, file, isbn, people, taken()).then(({ set, cover, people: made }) => {
     const madeText = made ? `著者ページを${made}件作りました。` : '';
-    new Notice(set.length ? `書誌を埋めました（${set.join(', ')}）。${madeText}${cover ? '' : '書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。'}` : `空いている項目はありませんでした。${madeText}`, 8000);
+    new Notice(set.length ? `書誌を埋めました（${set.join(', ')}）。${madeText}` : `空いている項目はありませんでした。${madeText}`, 8000);
   }, error => {
     const code = error instanceof Failure ? error.code : 'failed';
     new Notice(`書誌を取れませんでした: ${MESSAGES[code] ?? code}`);
@@ -287,7 +251,7 @@ export class BookModal extends Modal {
       this.close();
       await this.app.workspace.getLeaf(false).openFile(file);
       const made = people ? `著者ページを${people}件作りました。` : '';
-      new Notice(cover ? `読書ノートを作りました。${made}` : `読書ノートを作りました。${made}書影は見つからなかったので、画像を保存して「Set book cover from image」を使ってください。`, cover ? 4000 : 10000);
+      new Notice(`読書ノートを作りました。${made}`, 4000);
     } catch (error) {
       const code = error instanceof Failure ? error.code : 'failed';
       new Notice(`読書ノートを作れませんでした: ${MESSAGES[code] ?? code}`);

@@ -875,3 +875,17 @@ body.forester-hide-slugs a.slug {
 .side-calendar table td a { display: block; font-weight: 700; }
 .side-calendar table a:hover { background: var(--forester-green-soft, var(--background-modifier-hover)); }
 .side-calendar a[aria-current] { color: var(--text-normal); font-weight: 700; text-decoration: underline 3px solid var(--forester-orange, var(--interactive-accent)); }
+/* A book's drawn cover (src/cover.ts), where no cover image may be shown; and the source note under the shelf. */
+.hybrid-metadata .drawn-cover { position: relative; display: flex; flex-direction: column; box-sizing: border-box; aspect-ratio: 105 / 148; overflow: hidden; padding: 1.6rem .6rem .5rem; background: #fbfaf7; color: #111; border: 1px solid var(--background-modifier-border-hover); text-align: left; writing-mode: horizontal-tb; white-space: normal; }
+.hybrid-metadata .drawn-band { position: absolute; inset: 0 0 auto; height: 14%; background: var(--cover-color); }
+.hybrid-metadata .drawn-title { font-weight: 700; font-size: 13px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.hybrid-metadata .drawn-author { margin-top: .35rem; font-size: 11px; line-height: 1.35; color: #555; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hybrid-metadata .drawn-label { margin-top: auto; padding-top: 3px; border-top: 1px solid var(--cover-color); color: var(--cover-color); font-size: 10px; line-height: 1.3; }
+.hybrid-metadata .drawn-label:empty { border-top: 0; }
+.hybrid-metadata .bookshelf:not(.is-music) .shelf-stand > .drawn-cover { height: 100%; max-width: 100%; }
+.hybrid-metadata .bookshelf:not(.is-music) .has-cover .drawn-cover,
+.hybrid-metadata .bookshelf:not(.is-music)[data-view="spines"] .drawn-cover,
+.hybrid-metadata .bookshelf:not(.is-music)[data-view="covers"] .shelf-spine { display: none; }
+.hybrid-metadata .book-record:has(img.book-cover) .drawn-cover { display: none; }
+.hybrid-metadata .book-cover-link { display: block; }
+.hybrid-metadata .shelf-credit { margin: 16px 0 0; color: var(--text-muted); font-size: var(--font-smaller); }

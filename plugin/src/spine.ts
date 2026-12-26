@@ -65,6 +65,7 @@ export function coverColors(data: ArrayLike<number>, width: number, height: numb
 export function readCoverColors(doc: Document, src: string): Promise<{ bg: string; ink: string } | undefined> {
   return new Promise(resolve => {
     const img = doc.createElement('img');
+    if (/^https?:/.test(src)) img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
         const w = 48, h = Math.max(1, Math.round(48 * img.naturalHeight / Math.max(1, img.naturalWidth)));

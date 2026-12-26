@@ -1,3 +1,4 @@
+import { coverWithheld } from './cover';
 import type { HybridDiagnostic, HybridDocument, HybridIndex, HybridTree, SourceRange } from './hybrid-types';
 import type { PublicAttribution, PublicForestNode, PublicForestProjection, PublicForestTree, PublicImageCatalog, PublicJpeg } from './hybrid-public-forest-types';
 import { DEFAULT_EMBED_FLAGS, parseEmbedFlags, resolveHybrid } from './hybrid-core';
@@ -424,6 +425,8 @@ function metadata(document: HybridDocument, tree: HybridTree, index: HybridIndex
       if ((key === 'spine-color' || key === 'spine-ink') && !/^#[0-9A-Fa-f]{6}$/.test(value)) diagnostics.push(error('unsafe-public-property', '背表紙の色は #RRGGBB で書きます。'));
     }
   }
+  // `cover: none` takes a book's cover down: no image anywhere, a drawn cover instead.
+  if ((tree.meta.properties?.cover ?? []).some(value => value.trim().toLowerCase() === 'none')) properties.cover = ['none'];
   return { authors: attribute(authors), dates, contributors: attribute(tree.meta.contributors ?? []), properties };
 }
 
@@ -492,6 +495,8 @@ export function projectPublicForest(index: HybridIndex, catalog?: PublicImageCat
         // out of the page and stands it on the bookshelf.
         for (const [key, alt, label] of [['cover', '', '書影（cover）'], ['spine', 'spine', '背表紙（spine）']] as const)
         for (const value of node.meta.properties?.[key] ?? []) {
+          // A cover taken down (`cover: none`) or of a publisher whose covers are not shown is not published at all.
+          if (key === 'cover' && (value.trim().toLowerCase() === 'none' || coverWithheld(node.meta.properties?.isbn?.[0]))) continue;
           const target = (/^\[\[([^\]|#\r\n]+)(?:\|[^\]\r\n]*)?\]\]$/.exec(value.trim())?.[1] ?? value).trim();
           const image = /\.jpe?g$/i.test(target) ? catalogImage(catalog, target, document.path) : undefined;
           if (!image) { diagnostics.push(error('unvetted-asset', `${label}は公開範囲内の JPEG である必要があります。`)); continue; }
