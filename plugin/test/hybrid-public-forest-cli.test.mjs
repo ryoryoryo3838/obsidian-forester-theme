@@ -132,6 +132,19 @@ const jpeg = ({ frame = 0xc0 } = {}) => Buffer.concat([
   Buffer.from('CANARY-TRAILING-SECONDARY-IMAGE'),
 ]);
 
+test('actual forest CLI leaves nothing in place of a private note that a journal report embeds', async () => fixture(async (base, vault) => {
+  const report = body => `---\nforester-id: 26W47\ntitle: Week\ntaxon: Weekly\npublish: true\n---\n${body}`;
+  await writeFile(join(vault, 'Public.md'), report('Intro.\n\n![[261117]]\n\n![[261119]]\n\n![[261120]]\n'));
+  await writeFile(join(vault, '20261117.md'), '---\nforester-id: "261117"\ntaxon: Dates\n---\n# 261117\nCANARY');
+  await writeFile(join(vault, '20261119.md'), '---\nforester-id: "261119"\ntaxon: Dates\npublish: true\n---\n# 261119\nShown.');
+  await writeFile(join(vault, '20261120.md'), '---\nforester-id: "261120"\ntaxon: Dates\n---\n# 261120\nCANARY');
+  const out = join(base, 'out.json'); const result = run(vault, out);
+  assert.equal(result.status, 0, result.stderr);
+  const text = await readFile(out, 'utf8');
+  assert.deepEqual(JSON.parse(text).trees.find(tree => tree.id === '26W47').content, [{ kind: 'markdown', text: 'Intro.' },
+    { kind: 'transclude', id: '261119', header: true, toc: true }]);
+  assert.ok(!/CANARY|261117|261120|unavailable/.test(text));
+}));
 test('actual forest CLI replaces a resolved private embed by a fixed unavailable placement', async () => fixture(async (base, vault) => {
   await writeFile(join(vault, 'Public.md'), publicNote('Intro.\n\n![[PRIVATE]]\n\nOutro.\n'));
   await writeFile(join(vault, 'CANARY-PRIVATE.md'), '---\nforester-id: PRIVATE\ntitle: CANARY-TITLE\n---\nCANARY-BODY');

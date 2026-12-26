@@ -32,6 +32,9 @@ function privateBlock(index: HybridIndex, target: string, fromPath: string): boo
   return new RegExp(`(?:^|[ \\t])\\^${match[2]}[ \\t]*$`, 'm').test(file.document.source);
 }
 
+/** Taxa of the journal's page and of its reports, which embed the notes below them. */
+const JOURNAL = /^(?:daily|yearly|monthly|weekly)$/i;
+
 /** Bibliographic Reference trees for literature notes that public trees cite, keyed by citationKey. */
 type CitedReferences = Map<string, PublicForestTree>;
 
@@ -226,8 +229,13 @@ function chunk(document: HybridDocument, tree: HybridTree, index: HybridIndex, d
         }
         else if (resolved.status !== 'resolved') diagnostics.push(error('unresolved-reference', '公開参照先を一意に確認できません。'));
         else if (!resolved.document.enabled || !resolved.tree.meta.publish) {
-          flush();
-          content.push(unavailable(resolved.document, resolved.tree, diagnostics));
+          const withheld = unavailable(resolved.document, resolved.tree, diagnostics);
+          // A report of the journal embeds a note a day: a mark in place of a
+          // private one would tell that the day was written, so it leaves nothing.
+          if (withheld.kind !== 'unavailable' || withheld.label !== undefined || !JOURNAL.test(document.root.meta.taxon?.trim() ?? '')) {
+            flush();
+            content.push(withheld);
+          }
         }
         else if (!resolved.tree.id) diagnostics.push(error('unresolved-reference', '公開参照先を一意に確認できません。'));
         else {
@@ -270,8 +278,13 @@ function chunk(document: HybridDocument, tree: HybridTree, index: HybridIndex, d
         if (resolved.status === 'resolved' && (!resolved.document.enabled || !resolved.tree.meta.publish) &&
             source.slice(start, from + match.index) === '' &&
             /^[ \t]*\r?$/.test(source.slice(from + cursor, end)) && !previous.trim() && !next.trim()) {
-          flush();
-          content.push(unavailable(resolved.document, resolved.tree, diagnostics));
+          const withheld = unavailable(resolved.document, resolved.tree, diagnostics);
+          // A report of the journal embeds a note a day: a mark in place of a
+          // private one would tell that the day was written, so it leaves nothing.
+          if (withheld.kind !== 'unavailable' || withheld.label !== undefined || !JOURNAL.test(document.root.meta.taxon?.trim() ?? '')) {
+            flush();
+            content.push(withheld);
+          }
           continue;
         }
       }
