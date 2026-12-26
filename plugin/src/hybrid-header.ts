@@ -1,5 +1,6 @@
 import type { HybridResolution, HybridTree } from './hybrid-types';
 import { citationAuthorName } from './citation-author';
+import { gatherJournal, isJournalPage, renderJournal, type JournalNote } from './journal';
 import { readCoverColors, spineLabel } from './spine';
 export interface HeaderHost {
   resolve(target:string,path:string):HybridResolution;
@@ -11,6 +12,8 @@ export interface HeaderHost {
   books?():HybridTree[];
   /** Every tree of the vault (nested ones too), for authors' pages and their works. */
   trees?():HybridTree[];
+  /** Every note's root tree with how the note opens, for the journal's page (taxon Daily). */
+  journal?():JournalNote[];
 }
 /** Meta-line date labels, without treating note authors as citation authors. */
 function dateLabel(value:string):string {
@@ -201,7 +204,7 @@ function renderBookshelf(dom:Document,tree:HybridTree,host:HeaderHost):HTMLEleme
   shelf.append(views,list);return shelf;
 }
 export function hasMetadata(tree:HybridTree):boolean {
-  if(isBook(tree)||isBookshelf(tree)||isPerson(tree))return true;
+  if(isBook(tree)||isBookshelf(tree)||isPerson(tree)||isJournalPage(tree))return true;
   return tree.meta.dates.length>0||tree.meta.authors.length>0||!!tree.meta.contributors?.length||META_LINE.some(key=>tree.meta.properties?.[key]?.length);
 }
 export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
@@ -224,6 +227,7 @@ export function renderMetadata(dom:Document,tree:HybridTree,host:HeaderHost):HTM
   const record=book?renderBookRecord(dom,tree,host):null;if(record)el.append(record);
   const shelf=isBookshelf(tree)?renderBookshelf(dom,tree,host):null;if(shelf)el.append(shelf);
   const works=isPerson(tree)?renderWorks(dom,tree,host):null;if(works)el.append(works);
+  const journal=isJournalPage(tree)?renderJournal(dom,gatherJournal(host.journal?.()??[]),{open:note=>host.open(note.path,note.path),register:cleanup=>host.register(cleanup)}):null;if(journal)el.append(journal);
   return el.childElementCount?el:null;
 }
 /** `placed`: an embed that sits in a note's outline is headed like that note's sections (h2, number inline), whatever its own level. */

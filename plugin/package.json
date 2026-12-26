@@ -8,7 +8,7 @@
     "dev": "node esbuild.config.mjs",
     "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
     "test": "npm run test:legacy && npm run test:hybrid && npm run test:workspace && npm run test:styles && npm run test:career && npm run test:record",
-    "test:career": "esbuild src/career.ts src/timeline.ts src/bibtex.ts src/hybrid-fold.ts --bundle --format=esm --outdir=test/build --out-extension:.js=.mjs --log-level=warning && node --test test/career.test.mjs test/timeline.test.mjs test/bibtex.test.mjs test/hybrid-fold.test.mjs",
+    "test:career": "esbuild src/career.ts src/timeline.ts src/bibtex.ts src/hybrid-fold.ts src/journal.ts --bundle --format=esm --outdir=test/build --out-extension:.js=.mjs --log-level=warning && node --test test/career.test.mjs test/timeline.test.mjs test/bibtex.test.mjs test/hybrid-fold.test.mjs test/journal.test.mjs",
     "test:record": "esbuild src/record.ts --bundle --format=esm --outdir=test/build --out-extension:.js=.mjs --log-level=warning && node --test test/record.test.mjs",
     "test:workspace": "node test/run-v2-workspace.mjs",
     "test:styles": "node --test test/hybrid-styles.test.mjs test/hybrid-theme-v2.test.mjs test/hybrid-backmatter-styles.test.mjs",

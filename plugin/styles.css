@@ -821,3 +821,55 @@ body.forester-hide-slugs a.slug {
 .hybrid-metadata .bookshelf:not(.is-music) .shelf-spine.has-image > :not(.shelf-spine-image) { display: none; }
 .hybrid-metadata .shelf-spine-image { display: block; height: 100%; width: auto; max-width: none; }
 .hybrid-metadata .bookshelf:not(.is-music)[data-view="covers"] .has-cover .shelf-spine.has-image { display: none; }
+
+/* The journal's page (taxon Daily): years, months, weeks and days as nested trees, as
+   miya.css sets them on the site (src/journal.ts). What is in a year or a month hangs on
+   a 1px line with a branch to each; the days of a week hang on a rule of their own, each
+   on a small open circle. */
+.hybrid-metadata .daily { --daily-line: var(--forester-line, var(--background-modifier-border)); --daily-muted: var(--forester-ink-muted, var(--text-muted)); margin: 16px 0 24px; font-size: 16px; line-height: 1.55; }
+.hybrid-metadata .daily.daily.daily ul { display: block; list-style: none; margin: 0; padding: 0; }
+.hybrid-metadata .daily.daily.daily li { position: relative; display: block; margin: 0; }
+.hybrid-metadata .daily.daily.daily li::marker { content: none; }
+.hybrid-metadata .daily-year + .daily-year { margin-top: 24px; }
+.daily-heading { font-weight: 700; }
+.hybrid-metadata .daily-year > .daily-heading, .hybrid-metadata .daily-months > li > .daily-heading { font-size: 17px; line-height: 24px; }
+.hybrid-metadata .daily-weeks > li > .daily-heading { line-height: 24px; }
+:is(.daily-heading, .daily-day) .taxon { color: var(--forester-ink-taxon, var(--text-normal)); }
+.daily-heading .daily-slug { color: var(--forester-ink-muted, var(--text-muted)); font-weight: 200; text-decoration: underline dotted var(--forester-green, currentColor); text-underline-offset: 3px; }
+.daily-span { color: var(--daily-muted, var(--text-muted)); font-weight: 400; }
+.daily-opening { display: block; color: var(--daily-muted, var(--text-muted)); }
+.hybrid-metadata .daily.daily.daily ul.daily-months { margin: 12px 0 0 4px; }
+.hybrid-metadata .daily.daily.daily ul.daily-weeks { margin-top: 8px; }
+.hybrid-metadata .daily.daily.daily .daily-months > li { padding: 0 0 24px 22px; }
+.hybrid-metadata .daily.daily.daily .daily-weeks > li { padding: 0 0 16px 22px; }
+.hybrid-metadata .daily.daily.daily :is(.daily-months, .daily-weeks) > li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0; height: auto; margin: 0; border: 0; border-left: 1px solid var(--daily-line); background: none; }
+.hybrid-metadata .daily.daily.daily :is(.daily-months, .daily-weeks) > li::after { content: ""; position: absolute; left: 0; top: 12px; width: 14px; border-top: 1px solid var(--daily-line); }
+.hybrid-metadata .daily.daily.daily :is(.daily-months, .daily-weeks) > li:last-child::before { bottom: auto; height: 12px; }
+.hybrid-metadata .daily.daily.daily ul.daily-days { margin: 4px 0 0 4px; border-left: 1px solid var(--daily-line); }
+.hybrid-metadata .daily.daily.daily .daily-days > li { padding: 4px 0 4px 18px; }
+.hybrid-metadata .daily.daily.daily .daily-days > li::before { content: ""; position: absolute; left: -4px; top: 12px; width: 7px; height: 7px; margin: 0; border-radius: 50%; background: var(--background-primary); box-shadow: inset 0 0 0 1px var(--daily-muted); }
+.hybrid-metadata a.daily-link { display: block; border-radius: 5px; color: var(--text-normal); text-decoration: none; }
+.hybrid-metadata a.daily-link:hover { background: var(--forester-hover, var(--background-modifier-hover)); }
+.daily-day { display: block; font-weight: 700; }
+.daily-day time { text-decoration: underline dotted var(--forester-green, currentColor); text-underline-offset: 3px; font-variant-numeric: tabular-nums; }
+
+/* The journal's calendar in the sidebar, above Context: folded months, only the weeks
+   with a note or a report, a dot for a day without a note, the open note in orange. */
+.side-calendar { --calendar-line: var(--forester-line, var(--background-modifier-border)); }
+.side-calendar ul { list-style: none; margin: 0 0 0 4px; padding: 0; }
+.side-calendar li { position: relative; margin: 0; padding: 1px 0 1px 18px; }
+.side-calendar li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1px solid var(--calendar-line); }
+.side-calendar li:last-child::before { bottom: auto; height: 12px; }
+.side-calendar li::after { content: ""; position: absolute; left: 0; top: 12px; width: 12px; border-top: 1px solid var(--calendar-line); }
+.side-calendar .daily-heading { display: inline; line-height: 22px; }
+.side-calendar summary { list-style: none; cursor: pointer; border-radius: 5px; }
+.side-calendar summary::-webkit-details-marker { display: none; }
+.side-calendar summary:hover { background: var(--forester-hover, var(--background-modifier-hover)); }
+.side-calendar details:not([open]) > summary::after { content: " …"; color: var(--text-muted); }
+.side-calendar table { width: auto; margin: 0 0 8px; border-collapse: collapse; color: var(--text-muted); font-size: inherit; font-variant-numeric: tabular-nums; }
+.side-calendar table :is(th, td) { min-width: 1.9em; padding: 2px 0; border: 0; background: none; color: inherit; font-size: inherit; font-weight: 400; text-align: center; }
+.side-calendar table tbody th { padding-right: .4em; text-align: left; }
+.side-calendar table a { color: var(--text-normal); text-decoration: underline dotted var(--forester-green, currentColor); text-underline-offset: 3px; }
+.side-calendar table td a { display: block; font-weight: 700; }
+.side-calendar table a:hover { background: var(--forester-green-soft, var(--background-modifier-hover)); }
+.side-calendar a[aria-current] { color: var(--text-normal); font-weight: 700; text-decoration: underline 3px solid var(--forester-orange, var(--interactive-accent)); }

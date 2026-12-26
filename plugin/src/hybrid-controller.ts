@@ -13,6 +13,7 @@ import { treeOccurrence, embedOccurrence, syntaxReady } from './hybrid-controlle
 import { createTreeRelations, createTreeRelationsAsync } from './hybrid-relations';
 import { registerHybridInput, type HybridInputHost } from './hybrid-input';
 import { foldSections } from './hybrid-fold';
+import { gatherJournal, journalKind, journalOpening, type JournalNote } from './journal';
 import { registerHybridSidebar, type SidebarOutlineEntry } from './hybrid-sidebar';
 import type { HybridDiagnostic, HybridDocument, HybridIndex, HybridOptions, HybridTree, HybridSavePlan } from './hybrid-types';
 
@@ -257,6 +258,7 @@ export class HybridController {
       image: (target, path) => this.imageResource(target, path),
       books: () => this.bookTrees(this.fieldIndex),
       trees: () => this.allTrees(this.fieldIndex),
+      journal: () => this.journalNotes(this.fieldIndex),
       backmatter: (document, state) => {
         const editor = state.field(editorInfoField, false)?.editor;
         const view = this.plugin.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof MarkdownView && view.editor === editor && view.file?.path === document.path) as MarkdownView | undefined;
@@ -298,7 +300,7 @@ export class HybridController {
     });
     this.markdownView();
     const input = registerHybridInput(this.plugin, { index: () => this.currentIndex(), searchIndex: () => this.index, subscribeSearch: update => { this.searchListeners.add(update); return () => this.searchListeners.delete(update); }, resolve: (target, path, index) => resolveHybrid(index ?? this.currentIndex(), target, path), insertTarget: (editor, file, tree, embed, replacement) => this.insertTarget(editor, file, tree, embed, replacement), linkSuggest: () => this.linkSuggest(), siteUrl: () => this.siteUrl() });
-    registerHybridSidebar(this.plugin, { current: () => this.current(), outline: (document, tree) => this.outline(document, tree), relations: tree => this.relations(tree), openTree: (tree, newLeaf) => this.openTree(tree, newLeaf), focusOccurrence: entry => this.focusOccurrence(entry), subscribe: update => this.subscribe(update) });
+    registerHybridSidebar(this.plugin, { current: () => this.current(), outline: (document, tree) => this.outline(document, tree), relations: tree => this.relations(tree), journal: () => gatherJournal(this.journalNotes(this.index!)), openTree: (tree, newLeaf) => this.openTree(tree, newLeaf), focusOccurrence: entry => this.focusOccurrence(entry), subscribe: update => this.subscribe(update) });
     this.plugin.addCommand({ id: 'check-hybrid-trees', name: 'Check hybrid trees', callback: () => this.checkTrees() });
     // Hybrid notes show frontmatter as the Forester meta line; this brings the Properties table back to edit it.
     this.plugin.addCommand({ id: 'toggle-properties', name: 'Show or hide Properties in hybrid notes', callback: () => document.body.classList.toggle('hybrid-show-properties') });
@@ -1409,12 +1411,18 @@ export class HybridController {
 
   private headerHost(owner: Component, index = this.index): HeaderHost {
     return { resolve: (target, path) => resolveHybrid(index, target, path), open: (target, path) => this.open(target, path, index), register: cleanup => owner.register(cleanup),
-      image: (target, path) => this.imageResource(target, path), books: () => this.bookTrees(index), trees: () => this.allTrees(index) };
+      image: (target, path) => this.imageResource(target, path), books: () => this.bookTrees(index), trees: () => this.allTrees(index), journal: () => this.journalNotes(index) };
   }
 
   /** Every tree of the enabled notes, for authors' pages and their works. */
   private allTrees(index: HybridIndex): HybridTree[] {
     return [...index.documents.values()].filter(doc => doc.enabled).flatMap(doc => doc.trees);
+  }
+
+  /** The journal's notes (taxa Dates, Weekly, Monthly, Yearly), each with how it opens. */
+  private journalNotes(index: HybridIndex): JournalNote[] {
+    return [...index.documents.values()].filter(doc => doc.enabled && journalKind(doc.root)).map(doc => ({ tree: doc.root,
+      opening: journalOpening(doc.source.slice(doc.root.contentFrom, doc.root.children.reduce((to, child) => Math.min(to, child.from), doc.root.to))) }));
   }
 
   /** Every note of taxon Book or Record, for their shelves (taxon Books, Records). */

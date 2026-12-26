@@ -1,4 +1,5 @@
 import { ItemView, Notice, type Plugin, type WorkspaceLeaf } from 'obsidian';
+import { isJournalPage, journalKind, renderCalendar, type Journal } from './journal';
 import type { HybridDocument, HybridTree } from './hybrid-types';
 
 /** Placement identity is separate from the definition's public ID. */
@@ -17,6 +18,8 @@ export interface HybridSidebarHost {
   current(): { document: HybridDocument; tree: HybridTree } | null;
   outline(document: HybridDocument, tree: HybridTree): SidebarOutlineEntry[];
   relations(tree: HybridTree): { context: HybridTree[]; backlinks: HybridTree[]; related: HybridTree[]; references: HybridTree[] };
+  /** The journal (daily notes and their reports), for its calendar. */
+  journal?(): Journal;
   openTree(tree: HybridTree, newLeaf: boolean): Promise<void>;
   focusOccurrence(entry: SidebarOutlineEntry): Promise<void>;
   subscribe(update: () => void): () => void;
@@ -47,6 +50,7 @@ interface SidebarSnapshot {
   current: ReturnType<HybridSidebarHost['current']>;
   outline: SidebarOutlineEntry[];
   relations: ReturnType<HybridSidebarHost['relations']>;
+  journal?: Journal;
 }
 
 /** One refresh/subscription for the open tabs, not a graph walk per tab per edit. */
@@ -101,6 +105,8 @@ class SidebarUpdates {
           ? this.host.outline(current.document, current.tree) : [],
         relations: enabled && [...this.views].some(view => view.getViewType() !== 'forester-toc')
           ? this.host.relations(current.tree) : { context: [], backlinks: [], related: [], references: [] },
+        journal: enabled && (isJournalPage(current.document.root) || journalKind(current.document.root)) && [...this.views].some(view => view.getViewType() === 'forester-tree')
+          ? this.host.journal?.() : undefined,
       };
       for (const view of this.views) view.render(snapshot);
     } catch (error) {
@@ -176,6 +182,11 @@ class HybridSidebarView extends ItemView {
     const before = this.contentEl.childElementCount;
     const section = (title: string, kind: string): void => { this.contentEl.createEl('h3', { cls: 'hybrid-sidebar-section', text: title, attr: { 'data-section': kind } }); };
     if (snapshot.outline.length) { section('Table of Contents', 'contents'); this.renderOutline(snapshot.outline); }
+    // On the journal's page and its notes, a calendar to move about in, above Context as on the site.
+    const calendar = snapshot.journal && snapshot.current ? renderCalendar(this.contentEl.ownerDocument, snapshot.journal, snapshot.current.document.root, {
+      open: (tree, newLeaf) => { void this.updates.host.openTree(tree, newLeaf).catch(reportError); }, register: cleanup => this.listeners.push(cleanup),
+    }, key => this.expanded.get(key)) : null;
+    if (calendar) { section('Calendar', 'calendar'); this.contentEl.append(calendar); }
     for (const [kind, title] of [['context', 'Context'], ['references', 'References'], ['backlinks', 'Backlinks'], ['related', 'Related']] as const) {
       if (!snapshot.relations[kind].length) continue;
       section(title, kind); this.renderRelations(kind, snapshot.relations[kind]);
