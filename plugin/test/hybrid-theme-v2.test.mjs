@@ -121,3 +121,28 @@ test('companion theme sets ordinary headings at all six Reading and CM levels, a
     if (!companion) assert.doesNotMatch(fonts['property-input'], /Monaspace/, 'the plugin must not restyle native property inputs');
   });
 });
+
+test('Properties show in Live Preview by default and stay hidden in Reading view of hybrid notes', async () => {
+  const box = id => `<div id="${id}" class="metadata-container"><div class="metadata-properties-heading">Properties</div><div class="metadata-add-button">Add property</div></div>`;
+  const browser = await chromium.launch({ executablePath: await executable(), headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><body class="theme-light">
+      <div class="markdown-source-view mod-cm6 is-live-preview">${box('editing')}<div class="cm-line hybrid-tree-heading">Title</div></div>
+      <div class="markdown-source-view mod-cm6 is-live-preview">${box('plain')}<div class="cm-line">Plain note</div></div>
+      <div class="markdown-preview-view">${box('reading')}<h1>Title <a class="hybrid-slug">[A]</a></h1></div></body>`);
+    for (const content of [theme, plugin]) await page.addStyleTag({ content });
+    const shown = bodyClass => page.evaluate(name => {
+      document.body.className = `theme-light ${name}`;
+      return ['editing', 'plain', 'reading'].map(id => getComputedStyle(document.getElementById(id)).display !== 'none');
+    }, bodyClass);
+    assert.deepEqual(await shown(''), [true, true, false]);
+    assert.deepEqual(await shown('hybrid-hide-editing-properties'), [false, true, false], 'the command hides the block only in hybrid notes');
+    assert.deepEqual(await shown('hybrid-show-properties'), [true, true, true]);
+    const folded = await page.evaluate(() => {
+      const editing = document.getElementById('editing'); editing.classList.add('is-collapsed');
+      return getComputedStyle(editing.querySelector('.metadata-add-button')).display;
+    });
+    assert.equal(folded, 'none');
+  } finally { await browser.close(); }
+});

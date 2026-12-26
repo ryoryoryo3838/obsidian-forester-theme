@@ -609,6 +609,72 @@
 	background-color: var(--code-background);
 }
 
+/* ── Properties in Live Preview ───────────────────────────────────────────── */
+/* The frontmatter as a small, unboxed list between thin rules: muted names,
+   ink values. Obsidian's own controls all stay; the heading folds the list.
+   Reading view is not touched. */
+.markdown-source-view.mod-cm6 .metadata-container {
+	--metadata-background: transparent;
+	--metadata-border-width: 0;
+	--metadata-padding: 0.3em 0;
+	--metadata-gap: 0;
+	--metadata-label-font: var(--forester-font);
+	--metadata-input-font: var(--forester-font);
+	--metadata-label-font-size: 13px;
+	--metadata-input-font-size: 13px;
+	--metadata-label-text-color: var(--forester-ink-muted);
+	--metadata-label-text-color-hover: var(--forester-ink);
+	--metadata-label-width: 11em;
+	--metadata-input-height: 24px;
+	--metadata-input-padding: 2px 6px;
+	--metadata-property-radius: 0;
+	--metadata-property-radius-hover: 0;
+	--metadata-property-radius-focus: 0;
+	--metadata-property-background-hover: var(--forester-hover);
+	--metadata-property-box-shadow-hover: none;
+	--metadata-property-box-shadow-focus: none;
+	--metadata-label-background-active: transparent;
+	--metadata-input-background-active: transparent;
+	--icon-size: 13px;
+	--pill-background: transparent;
+	--pill-background-hover: transparent;
+	--pill-border-width: 0;
+	--tag-background: transparent;
+	--tag-background-hover: transparent;
+	--tag-border-width: 0;
+	border-block: 1px solid var(--forester-line);
+	margin-block-end: 1em;
+}
+.markdown-source-view.mod-cm6 .metadata-properties-heading {
+	margin-bottom: 0;
+}
+/* A folded block is its heading alone. */
+.markdown-source-view.mod-cm6 .metadata-container.is-collapsed .metadata-add-button {
+	display: none;
+}
+.markdown-source-view.mod-cm6 .metadata-property-key-input {
+	font-family: var(--forester-font);
+}
+.markdown-source-view.mod-cm6 .metadata-properties-title {
+	color: var(--forester-ink-muted);
+	font-family: var(--forester-font);
+	font-size: 13px;
+	font-weight: normal;
+}
+.markdown-source-view.mod-cm6 .metadata-add-button {
+	color: var(--forester-ink-muted);
+	font-family: var(--forester-font);
+	font-size: 13px;
+	margin-top: 0;
+}
+/* With a pointer, the type icons, the list values' remove buttons and "Add
+   property" wait for it (or for the keyboard); on a touch screen they are always there. */
+@media (hover: hover) {
+	.markdown-source-view.mod-cm6 .metadata-container:not(:hover, :focus-within) :is(.metadata-property-icon, .multi-select-pill-remove-button, .metadata-add-button) {
+		opacity: 0;
+	}
+}
+
 /* ── Phones ───────────────────────────────────────────────────────────────── */
 /* A phone's column cannot spare Obsidian's full list indent per level. */
 .is-mobile .markdown-rendered :is(ul, ol),
