@@ -1,3 +1,4 @@
+import { addToShelfList } from './shelf-list';
 import { App, FuzzySuggestModal, Modal, Notice, Setting, SuggestModal, TFile, TFolder, normalizePath, requestUrl } from 'obsidian';
 import { Failure, USER_AGENT, bookNote, spineSource, fileTitle, fillBookFrontmatter, isPersonNote, personNote, lookupBook, normalizeIsbn, searchBooks, type Book, type BookHit, type Fetch } from './book';
 import { drawHybridId } from './hybrid-core';
@@ -35,7 +36,7 @@ export async function folder(app: App, path: string): Promise<void> {
  * has no cover property; put a JPEG you saved yourself in _assets and set
  * `cover: "[[that.jpg]]"`.
  */
-export async function createBookNote(app: App, input: string, root: string, taken: string[], people?: string): Promise<{ file: TFile; cover: boolean; people: number }> {
+export async function createBookNote(app: App, input: string, root: string, taken: string[], people?: string): Promise<{ file: TFile; cover: boolean; people: number; shelf?: string }> {
   const isbn = normalizeIsbn(input);
   if (!isbn) throw new Failure('invalid-isbn');
   const book = await lookupBook({ fetch: obsidianFetch }, isbn);
@@ -51,7 +52,24 @@ export async function createBookNote(app: App, input: string, root: string, take
   const id = drawHybridId(taken);
   taken.push(id.toLowerCase());
   const file = await app.vault.create(notePath, bookNote(book, id, today(), cover, spine));
-  return { file, cover: !!cover, people: people ? await ensurePeople(app, book.authors, people, taken) : 0 };
+  const shelf = await addToShelf(app, file);
+  return { file, cover: !!cover, people: people ? await ensurePeople(app, book.authors, people, taken) : 0, shelf };
+}
+
+/**
+ * The book note's line, first in the list of the vault's bookshelf (the note
+ * of taxon Books; shelf-list.ts), so the shelf shows it without typing it
+ * twice. Returns the shelf note's name, or undefined when there is none.
+ */
+export async function addToShelf(app: App, file: TFile): Promise<string | undefined> {
+  const shelf = app.vault.getMarkdownFiles().find(note => {
+    const taxon = app.metadataCache.getFileCache(note)?.frontmatter?.taxon;
+    return typeof taxon === 'string' && taxon.trim().toLowerCase() === 'books';
+  });
+  if (!shelf) return undefined;
+  const link = app.metadataCache.fileToLinktext(file, shelf.path, true);
+  await app.vault.process(shelf, source => addToShelfList(source, link));
+  return shelf.basename;
 }
 
 /**
@@ -247,11 +265,12 @@ export class BookModal extends Modal {
   }
   private async create(): Promise<void> {
     try {
-      const { file, cover, people } = await createBookNote(this.app, this.isbn, this.root(), this.taken(), this.people?.());
+      const { file, people, shelf } = await createBookNote(this.app, this.isbn, this.root(), this.taken(), this.people?.());
       this.close();
       await this.app.workspace.getLeaf(false).openFile(file);
       const made = people ? `著者ページを${people}件作りました。` : '';
-      new Notice(`読書ノートを作りました。${made}`, 4000);
+      const listed = shelf ? `「${shelf}」の一覧に入れました。` : '';
+      new Notice(`読書ノートを作りました。${listed}${made}`, 4000);
     } catch (error) {
       const code = error instanceof Failure ? error.code : 'failed';
       new Notice(`読書ノートを作れませんでした: ${MESSAGES[code] ?? code}`);

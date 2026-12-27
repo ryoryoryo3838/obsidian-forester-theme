@@ -889,3 +889,4 @@ body.forester-hide-slugs a.slug {
 .hybrid-metadata .book-record:has(img.book-cover) .drawn-cover { display: none; }
 .hybrid-metadata .book-cover-link { display: block; }
 .hybrid-metadata .shelf-credit { margin: 16px 0 0; color: var(--text-muted); font-size: var(--font-smaller); }
+.hybrid-metadata .shelf-unlisted { margin: 8px 0 0; color: var(--text-muted); font-size: var(--font-smaller); }

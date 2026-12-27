@@ -257,6 +257,7 @@ export class HybridController {
       nativeEmbed: (target, path) => this.nativeAsset(target, path),
       image: (target, path) => this.imageResource(target, path),
       books: () => this.bookTrees(this.fieldIndex),
+      source: path => this.fieldIndex.documents.get(path)?.source,
       trees: () => this.allTrees(this.fieldIndex),
       journal: () => this.journalNotes(this.fieldIndex),
       backmatter: (document, state) => {
@@ -1415,7 +1416,7 @@ export class HybridController {
 
   private headerHost(owner: Component, index = this.index): HeaderHost {
     return { resolve: (target, path) => resolveHybrid(index, target, path), open: (target, path) => this.open(target, path, index), register: cleanup => owner.register(cleanup),
-      image: (target, path) => this.imageResource(target, path), books: () => this.bookTrees(index), trees: () => this.allTrees(index), journal: () => this.journalNotes(index) };
+      image: (target, path) => this.imageResource(target, path), books: () => this.bookTrees(index), source: path => index.documents.get(path)?.source, trees: () => this.allTrees(index), journal: () => this.journalNotes(index) };
   }
 
   /** Every tree of the enabled notes, for authors' pages and their works. */

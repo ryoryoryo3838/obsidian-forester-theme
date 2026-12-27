@@ -1,3 +1,4 @@
+import { shelfListTargets } from './shelf-list';
 import type { HybridResolution, HybridTree } from './hybrid-types';
 import { citationAuthorName } from './citation-author';
 import { gatherJournal, isJournalPage, renderJournal, type JournalNote } from './journal';
@@ -11,6 +12,8 @@ export interface HeaderHost {
   image?(target:string,path:string):string|undefined;
   /** Every book and record note (taxon Book, Record) of the vault, for their shelves (taxon Books, Records). */
   books?():HybridTree[];
+  /** A note's Markdown source, for a shelf's list of its books. */
+  source?(path:string):string|undefined;
   /** Every tree of the vault (nested ones too), for authors' pages and their works. */
   trees?():HybridTree[];
   /** Every note's root tree with how the note opens, for the journal's page (taxon Daily). */
@@ -161,8 +164,17 @@ function spineSteps(key:string):[number,number]{let h=2166136261;for(const c of 
  */
 function renderBookshelf(dom:Document,tree:HybridTree,host:HeaderHost):HTMLElement|null {
   const music=isRecordShelf(tree);
-  const books=(host.books?.()??[]).filter(note=>isRecord(note)===music).sort((a,b)=>a.meta.title.localeCompare(b.meta.title))
+  let books=(host.books?.()??[]).filter(note=>isRecord(note)===music).sort((a,b)=>a.meta.title.localeCompare(b.meta.title))
     .sort((a,b)=>{const da=[...a.meta.dates].sort().pop()??'',db=[...b.meta.dates].sort().pop()??'';return da<db?1:da>db?-1:0;});
+  // The note's list of links, when it has one, sets which books stand and in what order (shelf-list.ts).
+  const source=host.source?.(tree.path),targets=source===undefined?null:shelfListTargets(source,tree.contentFrom,tree.to);
+  let unlisted:HybridTree[]=[];
+  if(targets){
+    const byPath=new Map(books.map(book=>[book.path,book]));
+    const listed=[...new Set(targets.map(target=>{const r=host.resolve(target,tree.path);return r.status==='resolved'?r.document.path:undefined;}))]
+      .map(path=>path&&byPath.get(path)).filter((book):book is HybridTree=>!!book);
+    unlisted=books.filter(book=>!listed.includes(book));books=listed;
+  }
   if(!books.length)return null;
   const shelf=dom.createElement('div');shelf.className='bookshelf is-switchable'+(music?' is-music':'');
   const views=dom.createElement('div');views.className='bookshelf-views';views.setAttribute('role','group');views.setAttribute('aria-label','表示');
@@ -222,6 +234,9 @@ function renderBookshelf(dom:Document,tree:HybridTree,host:HeaderHost):HTMLEleme
   if(sourced){const credit=dom.createElement('p');credit.className='shelf-credit';
     credit.textContent='書影は版元ドットコムから、本の紹介のために表示しています。権利者の方で掲載に問題がある場合は、お問い合わせください。すみやかに取り下げます。';
     shelf.append(credit);}
+  // Only here, in the vault: the book notes the list leaves out (the site does not show them).
+  if(unlisted.length){const note=dom.createElement('p');note.className='shelf-unlisted';
+    note.textContent=(music?'一覧にないレコード: ':'一覧にない本: ')+unlisted.map(book=>book.meta.title).join(', ');shelf.append(note);}
   return shelf;
 }
 export function hasMetadata(tree:HybridTree):boolean {

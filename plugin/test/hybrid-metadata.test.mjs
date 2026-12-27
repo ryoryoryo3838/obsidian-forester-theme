@@ -352,6 +352,34 @@ test('a bookshelf (taxon Books) lists every book note, newest first, as covers o
     [['アーティスト', '丁'], ['レーベル', '某レーベル'], ['発売年', '1971'], ['書誌', 'MusicBrainz']]);
   // No book notes: no shelf.
   assert.equal(renderMetadata(document, shelf, { ...host, books: () => [] })?.querySelector('.bookshelf') ?? null, null);
+  // A list of links in the shelf note sets which books stand, in its order; the rest are named under the shelf.
+  const third = core.parseHybrid('hybrid/D.md', '---\ntitle: 三冊目\ntaxon: Book\ndates: 2026-12-10\n---\n', options).root;
+  const listedSource = '---\ntitle: 本棚\ntaxon: Books\n---\n読んだ本.\n\n- [[A]]\n- [[D|三冊目]]\n';
+  const listed = core.parseHybrid('hybrid/Books.md', listedSource, options).root;
+  const notes = { 'A': older, 'D': third };
+  const byList = { ...host, books: () => [older, newer, third], source: path => path === 'hybrid/Books.md' ? listedSource : undefined,
+    resolve: target => notes[target] ? { status: 'resolved', tree: notes[target], document: { path: notes[target].path } } : { status: 'missing', message: '' } };
+  const ordered = renderMetadata(document, listed, byList);
+  assert.deepEqual([...ordered.querySelectorAll('.shelf-title')].map(e => e.textContent), ['古い本', '三冊目']);
+  assert.equal(ordered.querySelector('.shelf-unlisted').textContent, '一覧にない本: 新しい本');
+});
+
+test('a shelf note\'s list of links: read in order, and a new book goes first', async () => {
+  const { outputFiles: [mod] } = await build({
+    entryPoints: [fileURLToPath(new URL('../src/shelf-list.ts', import.meta.url))],
+    bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'warning',
+  });
+  const { shelfListTargets, addToShelfList } = await import(`data:text/javascript;base64,${Buffer.from(mod.text).toString('base64')}`);
+  const note = '---\ntitle: 本棚\ntaxon: Books\n---\n読んだ本.\n\n- 説明の行\n\n- [[甲]]\n- [[乙|別名]]\n1. ignored\n';
+  // A list with any item that is not a single link is not the shelf's; the next one is.
+  assert.equal(shelfListTargets('- [[甲]] と\n'), null);
+  assert.deepEqual(shelfListTargets('- [[甲]]\n* [[乙#見出し]]\n'), ['甲', '乙']);
+  assert.equal(shelfListTargets('本文だけ\n'), null);
+  assert.equal(addToShelfList('---\ntaxon: Books\n---\n- [[甲]]\n', '乙'), '---\ntaxon: Books\n---\n- [[乙]]\n- [[甲]]\n');
+  assert.equal(addToShelfList('---\ntaxon: Books\n---\n- [[甲]]\n', '甲'), '---\ntaxon: Books\n---\n- [[甲]]\n');
+  assert.equal(addToShelfList('---\ntaxon: Books\n---\n読んだ本.\n', '甲'), '---\ntaxon: Books\n---\n読んだ本.\n\n- [[甲]]\n');
+  assert.equal(shelfListTargets(note), null);
+  assert.deepEqual(shelfListTargets(note.replace('1. ignored\n', '')), ['甲', '乙']);
 });
 
 test('a book links its authors to their pages (taxon Person), and a person lists their works', async () => {
