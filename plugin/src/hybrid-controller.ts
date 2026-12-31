@@ -13,7 +13,7 @@ import { treeOccurrence, embedOccurrence, syntaxReady } from './hybrid-controlle
 import { createTreeRelations, createTreeRelationsAsync } from './hybrid-relations';
 import { registerHybridInput, type HybridInputHost } from './hybrid-input';
 import { foldSections } from './hybrid-fold';
-import { gatherJournal, journalKind, journalOpening, type JournalNote } from './journal';
+import { gatherJournal, pageLists, placeJournal, renderJournal, treeTarget } from './journal';
 import { registerHybridSidebar, type SidebarOutlineEntry } from './hybrid-sidebar';
 import type { HybridDiagnostic, HybridDocument, HybridIndex, HybridOptions, HybridTree, HybridSavePlan } from './hybrid-types';
 
@@ -99,6 +99,7 @@ export class HybridController {
   private renderedTrees = new WeakMap<HTMLElement, HybridTree>();
   private readingHeaders = new WeakMap<HTMLElement, { child: MarkdownRenderChild; headings: HTMLElement[]; nodes: Element[]; signature: string }>();
   private readingEmbeds = new Map<HTMLElement, { section: HTMLElement; child: MarkdownRenderChild; wrapper: HTMLElement; path: string; source: string; from: number; signature: string }>();
+  private readingLists = new WeakMap<HTMLElement, { child: MarkdownRenderChild; signature: string }>();
   private readingLinks = new WeakMap<HTMLElement, { child: MarkdownRenderChild; anchors: HTMLElement[]; signature: string }>();
   private backmatterGraphs = new WeakMap<HybridIndex, ReturnType<typeof createTreeRelations>>();
   private readingBackmatter = new Map<MarkdownView, { parent: HTMLElement; container: HTMLElement; signature: string; source: string; cleanup: () => void }>();
@@ -258,7 +259,6 @@ export class HybridController {
       image: (target, path) => this.imageResource(target, path),
       books: () => this.bookTrees(this.fieldIndex),
       trees: () => this.allTrees(this.fieldIndex),
-      journal: () => this.journalNotes(this.fieldIndex),
       backmatter: (document, state) => {
         const editor = state.field(editorInfoField, false)?.editor;
         const view = this.plugin.app.workspace.getLeavesOfType('markdown').map(leaf => leaf.view).find(view => view instanceof MarkdownView && view.editor === editor && view.file?.path === document.path) as MarkdownView | undefined;
@@ -300,7 +300,7 @@ export class HybridController {
     });
     this.markdownView();
     const input = registerHybridInput(this.plugin, { index: () => this.currentIndex(), searchIndex: () => this.index, subscribeSearch: update => { this.searchListeners.add(update); return () => this.searchListeners.delete(update); }, resolve: (target, path, index) => resolveHybrid(index ?? this.currentIndex(), target, path), insertTarget: (editor, file, tree, embed, replacement) => this.insertTarget(editor, file, tree, embed, replacement), linkSuggest: () => this.linkSuggest(), siteUrl: () => this.siteUrl() });
-    registerHybridSidebar(this.plugin, { current: () => this.current(), outline: (document, tree) => this.outline(document, tree), relations: tree => this.relations(tree), journal: () => gatherJournal(this.journalNotes(this.index!)), openTree: (tree, newLeaf) => this.openTree(tree, newLeaf), focusOccurrence: entry => this.focusOccurrence(entry), subscribe: update => this.subscribe(update) });
+    registerHybridSidebar(this.plugin, { current: () => this.current(), outline: (document, tree) => this.outline(document, tree), relations: tree => this.relations(tree), journal: () => gatherJournal([...this.index.documents.values()].filter(doc => doc.enabled).map(doc => doc.root)), openTree: (tree, newLeaf) => this.openTree(tree, newLeaf), focusOccurrence: entry => this.focusOccurrence(entry), subscribe: update => this.subscribe(update) });
     this.plugin.addCommand({ id: 'check-hybrid-trees', name: 'Check hybrid trees', callback: () => this.checkTrees() });
     // Live Preview shows the Properties table and Reading view the meta line instead; this flips the view in use.
     this.plugin.addCommand({ id: 'toggle-properties', name: 'Show or hide Properties in hybrid notes', callback: () => {
@@ -1415,7 +1415,7 @@ export class HybridController {
 
   private headerHost(owner: Component, index = this.index): HeaderHost {
     return { resolve: (target, path) => resolveHybrid(index, target, path), open: (target, path) => this.open(target, path, index), register: cleanup => owner.register(cleanup),
-      image: (target, path) => this.imageResource(target, path), books: () => this.bookTrees(index), trees: () => this.allTrees(index), journal: () => this.journalNotes(index) };
+      image: (target, path) => this.imageResource(target, path), books: () => this.bookTrees(index), trees: () => this.allTrees(index) };
   }
 
   /** Every tree of the enabled notes, for authors' pages and their works. */
@@ -1423,10 +1423,23 @@ export class HybridController {
     return [...index.documents.values()].filter(doc => doc.enabled).flatMap(doc => doc.trees);
   }
 
-  /** The journal's notes (taxa Dates, Weekly, Monthly, Yearly), each with how it opens. */
-  private journalNotes(index: HybridIndex): JournalNote[] {
-    return [...index.documents.values()].filter(doc => doc.enabled && journalKind(doc.root)).map(doc => ({ tree: doc.root,
-      opening: journalOpening(doc.source.slice(doc.root.contentFrom, doc.root.children.reduce((to, child) => Math.min(to, child.from), doc.root.to))) }));
+  /** On the journal's page, the timeline stands in place of the list in this section. */
+  private placeLists(el: HTMLElement, doc: HybridDocument, from: number, to: number, ctx: MarkdownPostProcessorContext): void {
+    const lists = pageLists(doc).filter(list => list.from < to && from < list.to), signature = `${this.revision}:${doc.path}:${from}:${to}`;
+    const old = this.readingLists.get(el);
+    if (!lists.length || old?.signature === signature) return;
+    old?.child.unload();
+    const native = Array.from(el.querySelectorAll<HTMLElement>('ul, ol')).filter(list => !list.parentElement?.closest('ul, ol, blockquote'));
+    if (!native.length) return;
+    const child = this.readingChild(el, ctx), timeline = el.ownerDocument.createElement('div'), host = this.headerHost(child);
+    timeline.className = 'hybrid-journal';
+    const places = lists.filter(list => list.from >= from).flatMap(list => placeJournal(list.items, target => resolveHybrid(this.index, target, doc.path), document => document.enabled));
+    const shown = renderJournal(el.ownerDocument, places, { open: tree => host.open(treeTarget(tree), doc.path), register: host.register });
+    if (shown) timeline.append(shown);
+    native[0].before(timeline);
+    for (const list of native) list.remove();
+    this.readingLists.set(el, { child, signature });
+    child.register(() => { timeline.replaceWith(...native); if (this.readingLists.get(el)?.child === child) this.readingLists.delete(el); });
   }
 
   /** Every note of taxon Book or Record, for their shelves (taxon Books, Records). */
@@ -1518,6 +1531,7 @@ export class HybridController {
         if (metadata?.matches('.hybrid-metadata')) headers.nodes.push(metadata, ...Array.from(metadata.querySelectorAll('a')));
       }
     }
+    this.placeLists(el, doc, from, to, ctx);
     const anchors = this.idAnchors(el, doc, from, to, this.index);
     const linkSignature = `${this.revision}:${doc.path}:${from}:${to}`;
     const oldLinks = this.readingLinks.get(el);

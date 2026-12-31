@@ -1,4 +1,4 @@
-import type { JournalNote } from './journal';
+import { pageLists, placeJournal, renderJournal, treeTarget, type Place } from './journal';
 import { EditorState, Prec, StateEffect, StateField, type Extension, type Range } from '@codemirror/state';
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet } from '@codemirror/view';
 import type { HybridDocument, HybridResolution, HybridTree } from './hybrid-types';
@@ -21,7 +21,6 @@ export interface HybridEditorHost {
   /** A vault image's resource URL, for a book note's cover. */
   image?(target:string,path:string):string|undefined;
   books?():HybridTree[];
-  journal?():JournalNote[];
   trees?():HybridTree[];
   backmatter?(document:HybridDocument,state:EditorState):EditorBackmatter | null;
   renderBackmatter?(el:HTMLElement,document:HybridDocument,snapshot:EditorBackmatter):(()=>void) | void;
@@ -44,11 +43,29 @@ class HeaderPart extends WidgetType {
   eq(other:HeaderPart):boolean{if(this.kind==='metadata'||this.kind==='header')return false; /* resolved relation labels can change without local metadata edits */ return this.kind===other.kind&&this.headerLabel===other.headerLabel&&this.tree.id===other.tree.id&&this.tree.path===other.tree.path&&JSON.stringify(this.tree.meta)===JSON.stringify(other.tree.meta);}
   toDOM():HTMLElement {
     const el=document.createElement(this.kind==='slug'?'span':'div');el.className=`hybrid-header-${this.kind}`;
-    const host={resolve:(target:string,path:string)=>this.host.resolve(target,path),open:(target:string,path:string)=>this.host.open(target,path),register:(cleanup:()=>void)=>this.cleanups.push(cleanup),image:(target:string,path:string)=>this.host.image?.(target,path),books:()=>this.host.books?.()??[],trees:()=>this.host.trees?.()??[],journal:()=>this.host.journal?.()??[]};
+    const host={resolve:(target:string,path:string)=>this.host.resolve(target,path),open:(target:string,path:string)=>this.host.open(target,path),register:(cleanup:()=>void)=>this.cleanups.push(cleanup),image:(target:string,path:string)=>this.host.image?.(target,path),books:()=>this.host.books?.()??[],trees:()=>this.host.trees?.()??[]};
     if(this.kind==='taxon')appendTaxon(el,this.tree,this.headerLabel);
     else if(this.kind==='slug')appendSlug(el,this.tree,host);
     else if(this.kind==='metadata'){const metadata=renderMetadata(document,this.tree,host);if(metadata)el.append(metadata);}
     else el.append(renderTreeHeader(document,this.tree,this.headerLabel,host));
+    return el;
+  }
+  destroy():void{for(const cleanup of this.cleanups.splice(0))cleanup();}
+  ignoreEvent():boolean{return true;}
+}
+/** A list of the journal's page as its timeline. */
+class JournalWidget extends WidgetType {
+  private cleanups:Array<()=>void>=[];
+  private readonly signature:string;
+  constructor(private places:Place[],private path:string,private host:HybridEditorHost){super();
+    this.signature=JSON.stringify([path,places],(key,value)=>key==='tree'?`${value.path}#${value.id}`:value);}
+  eq(other:JournalWidget):boolean{return this.host===other.host&&this.signature===other.signature;}
+  toDOM(view:EditorView):HTMLElement {
+    const el=document.createElement('div');el.className='hybrid-journal';
+    const list=renderJournal(document,this.places,{open:tree=>this.host.open(treeTarget(tree),this.path),register:cleanup=>this.cleanups.push(cleanup)});
+    if(list)el.append(list);
+    // As an embed: a double-click enters the source.
+    el.addEventListener('dblclick',()=>{view.dispatch({selection:{anchor:view.posAtDOM(el)}});view.focus();});
     return el;
   }
   destroy():void{for(const cleanup of this.cleanups.splice(0))cleanup();}
@@ -131,7 +148,14 @@ export function createHybridEditor(host:HybridEditorHost):Extension {
       }
       if(hasMetadata(tree))ranges.push(Decoration.widget({widget:new HeaderPart(tree,'metadata','',host),block:true,side:1}).range(line.to));
     }
+    const lists=pageLists(doc).filter(list=>!selected.some(s=>s.from<=list.to&&s.to>=list.from));
+    for(const list of lists){
+      const places=placeJournal(list.items,target=>host.resolve(target,doc.path),document=>document.enabled);
+      if(!places.length)continue; // nothing to show: the source stays in sight
+      ranges.push(Decoration.replace({widget:new JournalWidget(places,doc.path,host),block:true}).range(list.from,state.doc.lineAt(list.to).to));
+    }
     for(const span of plan.spans){
+      if(lists.some(list=>span.from<list.to&&span.to>list.from))continue;
       if(span.to>state.doc.length||span.to<=span.from)continue;
       if(span.kind==='embed'&&host.nativeEmbed?.(span.target??'',doc.path))continue;
       const spec=span.kind==='metadata'?{}:{widget:new HybridWidget(span,doc.path,host,signature(span,doc.path)),block:span.kind==='embed'};

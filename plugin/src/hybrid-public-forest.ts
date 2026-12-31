@@ -1,6 +1,7 @@
 import type { HybridDiagnostic, HybridDocument, HybridIndex, HybridTree, SourceRange } from './hybrid-types';
 import type { PublicAttribution, PublicForestNode, PublicForestProjection, PublicForestTree, PublicImageCatalog, PublicJpeg } from './hybrid-public-forest-types';
 import { DEFAULT_EMBED_FLAGS, parseEmbedFlags, resolveHybrid } from './hybrid-core';
+import { isJournalPage, publicLists } from './journal';
 import { error, LINKS, markdown, privateImageRanges, publicBibliography, publicIndexDiagnostics, referenceText, safeExternalUrl, safeLive } from './hybrid-public';
 
 /** Images the projection placed, keyed by digest; only these enter the asset registry. */
@@ -509,6 +510,9 @@ export function projectPublicForest(index: HybridIndex, catalog?: PublicImageCat
             cursor = Math.min(to, Math.max(cursor, range.to));
           }
           source += document.source.slice(cursor, to);
+          // The journal's page lists private notes too: they leave nothing.
+          if (node === document.root && isJournalPage(node)) source = publicLists(source, target => resolveHybrid(index, target, document.path),
+            (listed, found) => listed.enabled && found.meta.publish && !!found.id);
           content.push(...chunk(document, node, index, diagnostics, source, catalog, placed, cited));
         };
         let cursor = node.contentFrom;

@@ -76,16 +76,26 @@ test('frontmatter meta keys join the Forester meta line in metadata.xsl order; a
  h.plugin.unload();
 });
 
-test('the page of taxon Daily lists the journal under its heading, and follows a new note', async () => {
+test('the timeline stands in place of the list on the page of taxon Daily, in Reading view and Live Preview', async () => {
   const note = (id, taxon, body) => `---\nforester-id: "${id}"\ntaxon: ${taxon}\n---\n# ${id}\n${body}\n`;
-  const page = '---\nforester-id: daily\ntaxon: Daily\n---\n# 日々の記録\n毎日のノート.\n';
+  const page = '---\nforester-id: daily\ntaxon: Daily\n---\n# 日々の記録\n毎日のノート.\n\n- [[26W47]]\n  - [[261119]]\n\n## 節\n- [[261119]]\n';
   const h = createHarness({ 'PUBLIC/daily.md': page, 'DAILY/20261119.md': note('261119', 'Dates', '散歩。'), 'DAILY/2026W47.md': note('26W47', 'Weekly', '話す**速さ**を直す。\n\n![[261119]]') });
   const c = new HybridController(h.plugin, h.getter); await c.initialize();
-  const el = document.createElement('section'); el.innerHTML = '<h1>日々の記録</h1><p>毎日のノート.</p>';
-  await h.plugin.postprocessors[0](el, h.context('PUBLIC/daily.md', 4, 6));
-  assert.equal(el.querySelector('.daily-weeks .daily-heading')?.textContent, 'W47. 11月16日–22日'.replace('11月16日–22日', '[26W47]'));
-  assert.deepEqual([...el.querySelectorAll('.daily-opening')].map(e => e.textContent), ['話す速さを直す。', '散歩。']);
+  const shown = el => { assert.equal(el.querySelector('.daily-weeks .daily-heading')?.textContent, 'W47. [26W47]');
+    assert.deepEqual([...el.querySelectorAll('.daily-opening')].map(e => e.textContent), ['話す速さを直す。', '散歩。']); };
+  const el = document.createElement('section'); el.innerHTML = '<ul><li><a class="internal-link" data-href="26W47">26W47</a><ul><li><a class="internal-link" data-href="261119">261119</a></li></ul></li></ul>';
+  const ctx = h.context('PUBLIC/daily.md', 7, 8);
+  await h.plugin.postprocessors[0](el, ctx); await h.plugin.postprocessors[0](el, ctx);
+  shown(el); assert.equal(el.querySelectorAll('.daily').length, 1); assert.equal(el.querySelector('.internal-link'), null);
   el.querySelector('.daily-link').dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true }));
   assert.equal(h.workspace.opens.at(-1)?.[0], 'DAILY/20261119.md');
+  const section = document.createElement('section'); section.innerHTML = '<ul><li>a</li></ul>';
+  await h.plugin.postprocessors[0](section, h.context('PUBLIC/daily.md', 11, 11)); assert.equal(section.querySelector('.daily'), null);
+  for (const child of ctx.children) child.unload(); assert.equal(el.querySelectorAll('.internal-link').length, 2);
+  const list = page.indexOf('- [[26W47]]'), end = page.indexOf('\n\n## 節');
+  const widgets = anchor => { const found = [], state = h.open('PUBLIC/daily.md').editor.attach(h.plugin.extensions).update({ selection: { anchor } }).state;
+    for (const ds of state.facet(EditorView.decorations)) if (typeof ds.between === 'function') ds.between(0, state.doc.length, (from, to, d) => { if (d.spec.widget?.constructor.name === 'JournalWidget') found.push([from, to, d.spec.widget]); }); return found; };
+  const [[from, to, widget]] = widgets(0); assert.deepEqual([from, to], [list, end]); shown(widget.toDOM({}));
+  assert.ok(widget.eq(widgets(1)[0][2])); assert.deepEqual(widgets(list + 3), []);
   h.plugin.unload();
 });
