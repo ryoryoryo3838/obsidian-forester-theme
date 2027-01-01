@@ -415,6 +415,11 @@
 	max-width: 100%;
 }
 
+/* As on the site: a tall picture stops at 34rem. One given a width keeps it. */
+.image-embed img:not([width]) {
+	max-height: 34rem;
+}
+
 .markdown-rendered figure {
 	text-align: center;
 }
