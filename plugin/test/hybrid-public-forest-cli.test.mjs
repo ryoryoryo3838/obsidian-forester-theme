@@ -149,14 +149,14 @@ test('actual forest CLI leaves no title, id or opening of a private note that th
   const note = (id, taxon, extra = '') => writeFile(join(vault, `${id}.md`), `---\nforester-id: "${id}"\n${taxon ? `taxon: ${taxon}\n` : ''}${extra}---\n# ${extra.includes('publish') ? id : 'CANARY'}\n${extra.includes('publish') ? 'Shown.' : 'CANARY'}\n`);
   const PUB = 'publish: true\n';
   await note('26', 'Yearly'); await note('2612', 'Monthly', PUB); await note('26W53', 'Weekly', 'public-title: true\n'); await note('26W51', 'Weekly', PUB);
-  await note('261231', 'Dates', PUB); await note('261230', 'Dates'); await note('261224', 'Dates'); await note('SECRET', ''); await note('OPEN', '', PUB);
-  await writeFile(join(vault, 'Public.md'), `---\nforester-id: daily\ntaxon: Daily\npublish: true\n---\n# Daily\nIntro.\n\n- [[26]]\n  - [[2612]]\n    - [[26W53|CANARY]]\n      - [[261231]]\n      - [[261230]]\n    - [[26W52]]\n      - [[261224]]\n    - [[26W51]]\n- [[SECRET]] %%CANARY%%\n  - [[OPEN]]\n- [[Missing CANARY]]\n`);
+  await note('261231', 'Dates', PUB); await note('261230', 'Dates'); await note('27W00', 'Weekly'); await note('270101', 'Dates'); await note('270102', 'Dates', PUB); await note('261224', 'Dates'); await note('SECRET', ''); await note('OPEN', '', PUB);
+  await writeFile(join(vault, 'Public.md'), `---\nforester-id: daily\ntaxon: Daily\npublish: true\n---\n# Daily\nIntro.\n\n- [[27]]\n  - [[2701]]\n    - [[27W00|CANARY]]\n      - [[270102]]\n      - [[270101]]\n- [[26]]\n  - [[2612]]\n    - [[26W53|CANARY]]\n      - [[261231]]\n      - [[261230]]\n    - [[26W52]]\n      - [[261224]]\n    - [[26W51]]\n- [[SECRET]] %%CANARY%%\n  - [[OPEN]]\n- [[Missing CANARY]]\n`);
   const out = join(base, 'out.json'), result = run(vault, out);
   assert.equal(result.status, 0, result.stderr);
   const text = await readFile(out, 'utf8');
   assert.deepEqual(JSON.parse(text).trees.find(tree => tree.id === 'daily').content, [{ kind: 'markdown', text:
-    'Intro.\n\n- 2026年.\n  - [[2612|2612]]\n    - W53. 12月28日–1月3日\n      - [[261231|261231]]\n    - [[26W51|26W51]]\n- [[OPEN|OPEN]]' }]);
-  assert.ok(!/CANARY|"26"|\[26\||26W53|261230|26W52|W52|261224|SECRET|非公開/.test(text));
+    'Intro.\n\n- 2027年.\n  - 1月.\n    - W00. 1月1日–3日\n      - [[270102|270102]]\n- 2026年.\n  - [[2612|2612]]\n    - W53. 12月28日–31日\n      - [[261231|261231]]\n    - [[26W51|26W51]]\n- [[OPEN|OPEN]]' }]);
+  assert.ok(!/CANARY|"26"|\[26\||26W53|261230|27W00|270101|26W52|W52|261224|SECRET|非公開/.test(text));
 }));
 test('actual forest CLI replaces a resolved private embed by a fixed unavailable placement', async () => fixture(async (base, vault) => {
   await writeFile(join(vault, 'Public.md'), publicNote('Intro.\n\n![[PRIVATE]]\n\nOutro.\n'));

@@ -2,16 +2,19 @@
  * The journal, as on the site (decorate.py): a note a day (taxon Dates), which
  * stands in the report of its week (Weekly), that in its month's (Monthly) and
  * that in its year's (Yearly). Each is named by its id: 261119, 26W47 (ISO
- * 8601's week, from Monday), 2611, 26. A week belongs to the month and year of
- * its Thursday. The journal's page (taxon Daily) shows the lists written in it,
- * in their order and depth; the calendar gathers the notes by itself.
+ * 8601's week, from Monday), 2611, 26. A week belongs to the month of its
+ * Thursday. One around January 1 is two weeks, so that a day stays in its own
+ * year: the part with the Thursday keeps ISO's number, and the other is W53 to
+ * December 31 or W00 from January 1. The journal's page (taxon Daily) shows the
+ * lists written in it, in their order and depth; the calendar gathers the notes
+ * by itself.
  */
 import { decodeWikilinkLabel } from './hybrid-literal-label';
 import type { HybridDocument, HybridResolution, HybridTree, SourceRange } from './hybrid-types';
 
 export type JournalKind = 'year' | 'month' | 'week' | 'day';
 interface Entry { tree: HybridTree; id: string; kind: JournalKind; title: string; week?: number; }
-/** year -> month -> Monday of the week -> days, all in UTC milliseconds. */
+/** year -> month -> first day of the week -> days, all in UTC milliseconds. */
 export interface Journal { notes: Map<string, Entry>; years: Map<number, Map<number, Map<number, number[]>>>; }
 
 const DAY = 86400000;
@@ -25,9 +28,19 @@ const FENCES = /^ {0,3}(`{3,}|~{3,})[\s\S]*?(?:^ {0,3}\1.*$|$(?![\s\S]))/gm;
 const two = (n: number) => String(n).padStart(2, '0');
 const at = (time: number) => new Date(time);
 const mondayOf = (day: number) => day - ((at(day).getUTCDay() + 6) % 7) * DAY;
-const weekNumber = (monday: number) => 1 + Math.floor((monday + 3 * DAY - Date.UTC(at(monday + 3 * DAY).getUTCFullYear(), 0, 1)) / (7 * DAY));
+const yearOf = (day: number) => at(day).getUTCFullYear();
+/** A week is known by its first day: a Monday, or January 1. */
+const weekOf = (day: number) => Math.max(mondayOf(day), Date.UTC(yearOf(day), 0, 1));
+const weekEnd = (week: number) => Math.min(mondayOf(week) + 6 * DAY, Date.UTC(yearOf(week), 11, 31));
+/** Counted in the week's own year, whose Thursdays make ISO's number: one before January 1 gives 0, one after December 31 gives 53. */
+const weekNumber = (week: number) => 1 + Math.floor((mondayOf(week) + 3 * DAY - Date.UTC(yearOf(week), 0, 1)) / (7 * DAY));
+/** The month of its Thursday, or its own if that is in the other year. */
+const weekMonth = (week: number) => {
+  const thursday = mondayOf(week) + 3 * DAY;
+  return at(yearOf(thursday) === yearOf(week) ? thursday : week).getUTCMonth() + 1;
+};
 const dayId = (day: number) => two(at(day).getUTCFullYear() % 100) + two(at(day).getUTCMonth() + 1) + two(at(day).getUTCDate());
-const weekId = (monday: number) => `${two(at(monday + 3 * DAY).getUTCFullYear() % 100)}W${two(weekNumber(monday))}`;
+const weekId = (week: number) => `${two(yearOf(week) % 100)}W${two(weekNumber(week))}`;
 const taxon = (tree: HybridTree) => tree.meta.taxon?.trim().toLowerCase() ?? '';
 
 /** The journal's own page, whose lists are the journal's timeline. */
@@ -40,11 +53,11 @@ function parse(id: string, kind: JournalKind): { year: number; month?: number; w
   if (kind === 'year') return { year };
   if (kind === 'month') return second >= 1 && second <= 12 ? { year, month: second } : null;
   if (kind === 'week') {
-    const week = mondayOf(Date.UTC(year, 0, 4)) + (second - 1) * 7 * DAY;
+    const week = Math.max(mondayOf(Date.UTC(year, 0, 4)) + (second - 1) * 7 * DAY, Date.UTC(year, 0, 1));
     return weekId(week) === id ? { year, week } : null;
   }
   const day = Date.UTC(year, second - 1, Number(m[3]));
-  return dayId(day) === id ? { year, day, week: mondayOf(day) } : null;
+  return dayId(day) === id ? { year, day, week: weekOf(day) } : null;
 }
 
 /** What a note is in the journal, by its taxon and id; a day may go without the taxon if its title is its date. */
@@ -69,7 +82,7 @@ export function gatherJournal(notes: HybridTree[]): Journal {
       if (when.month && !year.has(when.month)) year.set(when.month, new Map());
       continue;
     }
-    const thursday = at(when.week + 3 * DAY), year = months(thursday.getUTCFullYear()), month = thursday.getUTCMonth() + 1;
+    const year = months(when.year), month = weekMonth(when.week);
     const weeks = year.get(month) ?? year.set(month, new Map()).get(month)!;
     const days = weeks.get(when.week) ?? weeks.set(when.week, []).get(when.week)!;
     if (when.day !== undefined) days.push(when.day);
@@ -130,9 +143,8 @@ export interface Place { text: string; title: string; opening: string; kind?: Jo
 /** The periods that a note of the journal is in. */
 function periodsOf(id: string, kind: JournalKind): string[] {
   const { year, week } = parse(id, kind)!;
-  if (week === undefined) return [two(year % 100)];
-  const thursday = at(week + 3 * DAY), yearId = two(thursday.getUTCFullYear() % 100);
-  return [weekId(week), yearId + two(thursday.getUTCMonth() + 1), yearId];
+  const yearId = two(year % 100);
+  return week === undefined ? [yearId] : [weekId(week), yearId + two(weekMonth(week)), yearId];
 }
 const within = (places: Place[], period: string): boolean => places.some(place =>
   !!(place.tree && place.kind && periodsOf(place.id!, place.kind).includes(period)) || within(place.children, period));
@@ -168,8 +180,8 @@ export function publicLists(source: string, resolve: (target: string) => HybridR
 function periodName(id: string, kind: JournalKind): [string, string] {
   if (kind === 'year') return [`20${id}年`, ''];
   if (kind === 'month') return [`${Number(id.slice(2))}月`, ''];
-  const week = parse(id, kind)!.week!, from = at(week), to = at(week + 6 * DAY);
-  return [id.slice(2), `${from.getUTCMonth() + 1}月${from.getUTCDate()}日–${to.getUTCMonth() === from.getUTCMonth() ? '' : `${to.getUTCMonth() + 1}月`}${to.getUTCDate()}日`];
+  const week = parse(id, kind)!.week!, from = at(week), to = at(weekEnd(week)), first = `${from.getUTCMonth() + 1}月${from.getUTCDate()}日`;
+  return [id.slice(2), from.getTime() === to.getTime() ? first : `${first}–${to.getUTCMonth() === from.getUTCMonth() ? '' : `${to.getUTCMonth() + 1}月`}${to.getUTCDate()}日`];
 }
 
 /** A link target that names this very tree. */
@@ -249,16 +261,16 @@ export function renderJournal(dom: Document, places: Place[], host: JournalHost)
 /**
  * The small calendar for the sidebar, on the journal's page and its notes: the
  * months that hold something, each a fold, the current note's open; only the
- * weeks with a note or a report, a dot for a day without a note. Folds carry
- * data-outline-key, by which the sidebar keeps them as the reader left them.
+ * weeks with a note or a report, a dot for a day without a note, nothing for a
+ * day of the other year. Folds carry data-outline-key, by which the sidebar
+ * keeps them as the reader left them.
  */
 export function renderCalendar(dom: Document, journal: Journal, tree: HybridTree, host: JournalHost, kept: (key: string) => boolean | undefined = () => undefined): HTMLElement | null {
   const current = tree.id ? journal.notes.get(tree.id) : undefined;
   if (!journal.years.size || !(isJournalPage(tree) || current && journalKind(tree))) return null;
   const b = new Builder(dom, host, current?.id);
-  const thursday = current?.week !== undefined ? at(current.week + 3 * DAY) : undefined;
-  const openYear = thursday?.getUTCFullYear() ?? (current ? 2000 + Number(current.id.slice(0, 2)) : Math.max(...journal.years.keys()));
-  const openMonth = thursday ? thursday.getUTCMonth() + 1 : current?.kind === 'month' ? Number(current.id.slice(2)) : Math.max(0, ...(journal.years.get(openYear)?.keys() ?? []));
+  const openYear = current ? 2000 + Number(current.id.slice(0, 2)) : Math.max(...journal.years.keys());
+  const openMonth = current?.week !== undefined ? weekMonth(current.week) : current?.kind === 'month' ? Number(current.id.slice(2)) : Math.max(0, ...(journal.years.get(openYear)?.keys() ?? []));
   const fold = (key: string, heading: HTMLElement, inside: HTMLElement | null, opened: boolean): HTMLElement => {
     if (!inside) return heading;
     const details = b.el('details', '', b.el('summary', '', heading), inside);
@@ -278,8 +290,8 @@ export function renderCalendar(dom: Document, journal: Journal, tree: HybridTree
         if (report) head.setAttribute('title', report.title || report.id);
         const row = b.el('tr', '', head);
         for (let n = 0; n < 7; n++) {
-          const day = week + n * DAY;
-          row.append(b.el('td', '', days.includes(day) ? b.link(journal.notes.get(dayId(day))!.tree, '', b.time(day, String(at(day).getUTCDate()))) : '·'));
+          const day = mondayOf(week) + n * DAY;
+          row.append(b.el('td', '', day < week || day > weekEnd(week) ? '' : days.includes(day) ? b.link(journal.notes.get(dayId(day))!.tree, '', b.time(day, String(at(day).getUTCDate()))) : '·'));
         }
         body.append(row);
       }
